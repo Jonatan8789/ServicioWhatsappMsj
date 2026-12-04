@@ -35,7 +35,7 @@ export default function Navbar({ urlPortalSocios }: { urlPortalSocios: string })
             <a
               key={e.href}
               href={e.href}
-              className="text-sm font-medium text-white/80 transition hover:text-oqua-accent"
+              className="text-sm font-bold uppercase tracking-wide text-white/80 transition hover:text-oqua-accent"
             >
               {e.label}
             </a>

@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { enviarPreinscripcion } from "@/lib/data";
 import { DEPORTES_INTERES } from "@/lib/types";
+import Ola from "./Ola";
 import Reveal from "./Reveal";
 
 type Estado = "idle" | "enviando" | "ok" | "faltan_datos" | "error";
@@ -46,7 +47,10 @@ export default function PreinscripcionForm() {
   return (
     <section id="asociarme" className="bg-oqua-mist py-20">
       <Reveal className="mx-auto max-w-3xl px-6">
-        <h2 className="text-center text-3xl font-extrabold text-oqua-ink sm:text-4xl">
+        <p className="text-center text-xs font-bold uppercase tracking-[0.35em] text-oqua-accent-dark">
+          Sumate
+        </p>
+        <h2 className="mt-3 text-center text-3xl font-extrabold uppercase tracking-tight text-oqua-ink sm:text-4xl">
           Pre-inscribite como socio
         </h2>
         <p className="mx-auto mt-3 max-w-xl text-center text-oqua-ink-soft">
@@ -144,6 +148,7 @@ export default function PreinscripcionForm() {
           )}
         </form>
       </Reveal>
+      <Ola className="text-oqua-white" />
     </section>
   );
 }

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:file_picker/file_picker.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 /// Panel de administración del sitio web público (oqua.com.ar o el dominio
 /// que se registre) — el sitio en Next.js lee este contenido directo de
@@ -30,14 +32,12 @@ class _SitioWebPageState extends State<SitioWebPage> {
     return DefaultTabController(
       length: 5,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
+        backgroundColor: OquaColors.background,
         appBar: AppBar(
           title: const Text('Sitio Web'),
-          backgroundColor: const Color(0xFF0A3B43),
-          foregroundColor: Colors.white,
           bottom: const TabBar(
             isScrollable: true,
-            indicatorColor: Colors.tealAccent,
+            indicatorColor: OquaColors.aqua,
             labelColor: Colors.white,
             unselectedLabelColor: Colors.white60,
             tabs: [
@@ -93,6 +93,17 @@ class _TabPortadaState extends State<_TabPortada> {
   final _instagramCtrl = TextEditingController();
   final _facebookCtrl = TextEditingController();
   final _urlPortalCtrl = TextEditingController();
+  final _statsSociosCtrl = TextEditingController();
+  final _statsCanchasCtrl = TextEditingController();
+  final _statsAniosCtrl = TextEditingController();
+  final _statsClasesCtrl = TextEditingController();
+
+  String? _heroImagenUrl;
+  String? _heroVideoUrl;
+  Uint8List? _nuevaImagenBytes;
+  String? _nuevaImagenNombre;
+  Uint8List? _nuevoVideoBytes;
+  String? _nuevoVideoNombre;
 
   @override
   void initState() {
@@ -118,17 +129,69 @@ class _TabPortadaState extends State<_TabPortada> {
     _instagramCtrl.text = d['instagram'] ?? '';
     _facebookCtrl.text = d['facebook'] ?? '';
     _urlPortalCtrl.text = d['urlPortalSocios'] ?? '';
+    _statsSociosCtrl.text = d['statsSocios'] ?? '';
+    _statsCanchasCtrl.text = d['statsCanchas'] ?? '';
+    _statsAniosCtrl.text = d['statsAnios'] ?? '';
+    _statsClasesCtrl.text = d['statsClases'] ?? '';
+    _heroImagenUrl = d['heroImagenUrl'];
+    _heroVideoUrl = d['heroVideoUrl'];
     if (mounted) setState(() => _cargando = false);
+  }
+
+  Future<void> _elegirHeroImagen() async {
+    final res = await FilePicker.pickFiles(type: FileType.image, withData: true);
+    if (res != null && res.files.first.bytes != null) {
+      setState(() {
+        _nuevaImagenBytes = res.files.first.bytes;
+        _nuevaImagenNombre = res.files.first.name;
+      });
+    }
+  }
+
+  Future<void> _elegirHeroVideo() async {
+    final res = await FilePicker.pickFiles(type: FileType.video, withData: true);
+    if (res != null && res.files.first.bytes != null) {
+      setState(() {
+        _nuevoVideoBytes = res.files.first.bytes;
+        _nuevoVideoNombre = res.files.first.name;
+      });
+    }
   }
 
   Future<void> _guardar() async {
     setState(() => _guardando = true);
     try {
+      String? heroImagenUrlFinal = _heroImagenUrl;
+      if (_nuevaImagenBytes != null) {
+        final ext = (_nuevaImagenNombre ?? 'jpg').split('.').last;
+        final ref = FirebaseStorage.instance.ref().child(
+          'sitio_web/hero/portada_${DateTime.now().millisecondsSinceEpoch}.$ext',
+        );
+        await ref.putData(
+          _nuevaImagenBytes!,
+          SettableMetadata(contentType: 'image/$ext'),
+        );
+        heroImagenUrlFinal = await ref.getDownloadURL();
+      }
+      String? heroVideoUrlFinal = _heroVideoUrl;
+      if (_nuevoVideoBytes != null) {
+        final ext = (_nuevoVideoNombre ?? 'mp4').split('.').last;
+        final ref = FirebaseStorage.instance.ref().child(
+          'sitio_web/hero/portada_${DateTime.now().millisecondsSinceEpoch}.$ext',
+        );
+        await ref.putData(
+          _nuevoVideoBytes!,
+          SettableMetadata(contentType: 'video/$ext'),
+        );
+        heroVideoUrlFinal = await ref.getDownloadURL();
+      }
       await widget.firestore.collection('sitio_web').doc('config').set({
         'nombreClub': _nombreClubCtrl.text.trim(),
         'eslogan': _esloganCtrl.text.trim(),
         'heroTitulo': _heroTituloCtrl.text.trim(),
         'heroSubtitulo': _heroSubtituloCtrl.text.trim(),
+        'heroImagenUrl': heroImagenUrlFinal ?? '',
+        'heroVideoUrl': heroVideoUrlFinal ?? '',
         'telefono': _telefonoCtrl.text.trim(),
         'whatsapp': _whatsappCtrl.text.trim(),
         'email': _emailCtrl.text.trim(),
@@ -137,7 +200,15 @@ class _TabPortadaState extends State<_TabPortada> {
         'instagram': _instagramCtrl.text.trim(),
         'facebook': _facebookCtrl.text.trim(),
         'urlPortalSocios': _urlPortalCtrl.text.trim(),
+        'statsSocios': _statsSociosCtrl.text.trim(),
+        'statsCanchas': _statsCanchasCtrl.text.trim(),
+        'statsAnios': _statsAniosCtrl.text.trim(),
+        'statsClases': _statsClasesCtrl.text.trim(),
       }, SetOptions(merge: true));
+      _heroImagenUrl = heroImagenUrlFinal;
+      _heroVideoUrl = heroVideoUrlFinal;
+      _nuevaImagenBytes = null;
+      _nuevoVideoBytes = null;
       widget.onMensaje('✅ Portada guardada.', Colors.green);
     } catch (e) {
       widget.onMensaje('Error: $e', Colors.red);
@@ -180,6 +251,66 @@ class _TabPortadaState extends State<_TabPortada> {
             _campo('Eslogan (pie de página)', _esloganCtrl),
             _campo('Título grande de la portada', _heroTituloCtrl),
             _campo('Subtítulo de la portada', _heroSubtituloCtrl, maxLines: 2),
+            const Text(
+              'Fondo de la portada (foto o video)',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            if (_nuevoVideoBytes != null)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: Text('🎬 Video nuevo listo para subir'),
+              )
+            else if (_heroVideoUrl != null && _heroVideoUrl!.isNotEmpty)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: Text('🎬 Ya hay un video de fondo cargado'),
+              ),
+            if (_nuevaImagenBytes != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Image.memory(_nuevaImagenBytes!, height: 100),
+              )
+            else if (_heroImagenUrl != null && _heroImagenUrl!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Image.network(_heroImagenUrl!, height: 100),
+              ),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.image),
+                    label: const Text('Elegir foto'),
+                    onPressed: _elegirHeroImagen,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.videocam),
+                    label: const Text('Elegir video'),
+                    onPressed: _elegirHeroVideo,
+                  ),
+                ),
+              ],
+            ),
+            const Text(
+              'Si cargás video, se usa en vez de la foto (la foto queda como '
+              'imagen de respaldo mientras carga).',
+              style: TextStyle(fontSize: 12, color: OquaColors.textSecondary),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Números destacados (opcional — se muestran en una franja '
+              'debajo de la portada; dejá vacío el que no quieras mostrar)',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            _campo('Socios activos (ej: "500+")', _statsSociosCtrl),
+            _campo('Canchas de pádel (ej: "4")', _statsCanchasCtrl),
+            _campo('Años de trayectoria (ej: "15")', _statsAniosCtrl),
+            _campo('Clases semanales (ej: "30+")', _statsClasesCtrl),
             _campo('Teléfono', _telefonoCtrl),
             _campo('WhatsApp', _whatsappCtrl),
             _campo('Email', _emailCtrl),
@@ -192,19 +323,10 @@ class _TabPortadaState extends State<_TabPortada> {
               _urlPortalCtrl,
             ),
             const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0A3B43),
-                  foregroundColor: Colors.white,
-                ),
-                onPressed: _guardando ? null : _guardar,
-                child: _guardando
-                    ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text('Guardar'),
-              ),
+            OquaButton(
+              label: 'Guardar',
+              loading: _guardando,
+              onPressed: _guardando ? null : _guardar,
             ),
           ],
         ),
@@ -245,7 +367,7 @@ class _TabSeccionesState extends State<_TabSecciones> {
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
+        builder: (ctx, setModalState) => OquaDialog(
           title: Text('Sección: $id'),
           content: SingleChildScrollView(
             child: Column(
@@ -308,7 +430,9 @@ class _TabSeccionesState extends State<_TabSecciones> {
               onPressed: () => Navigator.pop(ctx),
               child: const Text('Cancelar'),
             ),
-            ElevatedButton(
+            OquaButton(
+              label: 'Guardar',
+              expand: false,
               onPressed: () async {
                 String? urlFinal = imagenUrl;
                 if (nuevaImagenBytes != null) {
@@ -338,7 +462,6 @@ class _TabSeccionesState extends State<_TabSecciones> {
                 if (ctx.mounted) Navigator.pop(ctx);
                 widget.onMensaje('✅ Sección guardada.', Colors.green);
               },
-              child: const Text('Guardar'),
             ),
           ],
         ),
@@ -372,7 +495,7 @@ class _TabSeccionesState extends State<_TabSecciones> {
                 ),
                 trailing: Icon(
                   (data?['activa'] ?? true) ? Icons.visibility : Icons.visibility_off,
-                  color: (data?['activa'] ?? true) ? Colors.green : Colors.grey,
+                  color: (data?['activa'] ?? true) ? OquaColors.success : OquaColors.textSecondary,
                 ),
                 onTap: () => _editarSeccion(id, data),
               ),
@@ -506,7 +629,7 @@ class _TabGaleriaState extends State<_TabGaleria> {
                 return const Center(
                   child: Text(
                     'Todavía no subiste nada a la galería.',
-                    style: TextStyle(color: Colors.grey),
+                    style: TextStyle(color: OquaColors.textSecondary),
                   ),
                 );
               }
@@ -520,6 +643,7 @@ class _TabGaleriaState extends State<_TabGaleria> {
                 itemCount: docs.length,
                 itemBuilder: (context, i) {
                   final d = docs[i].data() as Map<String, dynamic>;
+                  final destacado = d['destacado'] ?? true;
                   return Stack(
                     children: [
                       Positioned.fill(
@@ -538,11 +662,34 @@ class _TabGaleriaState extends State<_TabGaleria> {
                       ),
                       Positioned(
                         top: 2,
+                        left: 2,
+                        child: Tooltip(
+                          message: destacado
+                              ? 'Destacado en portada — tocá para ocultar'
+                              : 'Oculto en portada — tocá para destacar',
+                          child: IconButton(
+                            icon: Icon(
+                              destacado ? Icons.star : Icons.star_border,
+                              color: destacado
+                                  ? OquaColors.warning
+                                  : Colors.white,
+                              size: 18,
+                            ),
+                            onPressed: () async {
+                              await docs[i].reference.update({
+                                'destacado': !destacado,
+                              });
+                            },
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: 2,
                         right: 2,
                         child: IconButton(
                           icon: const Icon(
                             Icons.delete,
-                            color: Colors.red,
+                            color: OquaColors.danger,
                             size: 18,
                           ),
                           onPressed: () async {
@@ -576,13 +723,13 @@ class _TabPreinscripciones extends StatelessWidget {
   Color _colorEstado(String estado) {
     switch (estado) {
       case 'Contactada':
-        return Colors.blue;
+        return OquaColors.info;
       case 'Convertida a socio':
-        return Colors.green;
+        return OquaColors.success;
       case 'Descartada':
-        return Colors.grey;
+        return OquaColors.textSecondary;
       default:
-        return Colors.orange;
+        return OquaColors.warning;
     }
   }
 
@@ -603,7 +750,7 @@ class _TabPreinscripciones extends StatelessWidget {
           return const Center(
             child: Text(
               'Todavía no llegó ninguna pre-inscripción desde el sitio web.',
-              style: TextStyle(color: Colors.grey),
+              style: TextStyle(color: OquaColors.textSecondary),
             ),
           );
         }
@@ -696,7 +843,7 @@ class _TabConsultas extends StatelessWidget {
           return const Center(
             child: Text(
               'Todavía no llegó ninguna consulta desde el sitio web.',
-              style: TextStyle(color: Colors.grey),
+              style: TextStyle(color: OquaColors.textSecondary),
             ),
           );
         }
@@ -711,7 +858,7 @@ class _TabConsultas extends StatelessWidget {
               child: ListTile(
                 leading: Icon(
                   atendido ? Icons.check_circle : Icons.mark_email_unread,
-                  color: atendido ? Colors.green : Colors.orange,
+                  color: atendido ? OquaColors.success : OquaColors.warning,
                 ),
                 title: Text(d['nombre'] ?? ''),
                 subtitle: Text(

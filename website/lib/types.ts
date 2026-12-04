@@ -4,6 +4,7 @@ export interface SitioConfig {
   heroTitulo: string;
   heroSubtitulo: string;
   heroImagenUrl: string;
+  heroVideoUrl: string;
   telefono: string;
   whatsapp: string;
   email: string;
@@ -12,6 +13,10 @@ export interface SitioConfig {
   instagram: string;
   facebook: string;
   urlPortalSocios: string;
+  statsSocios: string;
+  statsCanchas: string;
+  statsAnios: string;
+  statsClases: string;
 }
 
 export const configPorDefecto: SitioConfig = {
@@ -21,6 +26,7 @@ export const configPorDefecto: SitioConfig = {
   heroSubtitulo:
     "Pileta, canchas de pádel, gimnasio y buffet para toda la familia.",
   heroImagenUrl: "",
+  heroVideoUrl: "",
   telefono: "",
   whatsapp: "",
   email: "",
@@ -29,7 +35,22 @@ export const configPorDefecto: SitioConfig = {
   instagram: "",
   facebook: "",
   urlPortalSocios: "https://oqua-235c1.web.app",
+  statsSocios: "",
+  statsCanchas: "",
+  statsAnios: "",
+  statsClases: "",
 };
+
+// Las 4 franjas de "stats" que puede cargar el club desde el admin — se
+// definen acá (no como array libre) porque el admin sólo tiene 4 campos
+// fijos; la franja completa se oculta si ninguno tiene valor (ver
+// StatsStrip.tsx), para no mostrar números inventados.
+export const STATS_CONFIG: { key: keyof SitioConfig; label: string }[] = [
+  { key: "statsSocios", label: "Socios activos" },
+  { key: "statsCanchas", label: "Canchas de pádel" },
+  { key: "statsAnios", label: "Años de trayectoria" },
+  { key: "statsClases", label: "Clases semanales" },
+];
 
 export interface SeccionSitio {
   id: string;

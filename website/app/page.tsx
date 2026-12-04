@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Navbar from "./components/Navbar";
 import Hero from "./components/Hero";
+import StatsStrip from "./components/StatsStrip";
 import Secciones from "./components/Secciones";
 import Galeria from "./components/Galeria";
 import PreinscripcionForm from "./components/PreinscripcionForm";
@@ -10,7 +11,13 @@ import ContactoForm from "./components/ContactoForm";
 import Footer from "./components/Footer";
 import FloatingCTA from "./components/FloatingCTA";
 import { obtenerConfig, obtenerGaleriaDestacada, obtenerSecciones } from "@/lib/data";
-import { ItemGaleria, SeccionSitio, SitioConfig, configPorDefecto } from "@/lib/types";
+import {
+  ItemGaleria,
+  SeccionSitio,
+  SitioConfig,
+  STATS_CONFIG,
+  configPorDefecto,
+} from "@/lib/types";
 
 export default function Home() {
   const [config, setConfig] = useState<SitioConfig>(configPorDefecto);
@@ -23,11 +30,14 @@ export default function Home() {
     obtenerGaleriaDestacada().then(setGaleria);
   }, []);
 
+  const hayStats = STATS_CONFIG.some((s) => Boolean(config[s.key]));
+
   return (
     <>
       <Navbar urlPortalSocios={config.urlPortalSocios} />
       <main className="flex-1">
-        <Hero config={config} />
+        <Hero config={config} olaFinal={!hayStats} />
+        {hayStats && <StatsStrip config={config} />}
         <Secciones secciones={secciones} />
         <Galeria items={galeria} />
         <PreinscripcionForm />

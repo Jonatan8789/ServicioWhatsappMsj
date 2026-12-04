@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import Navbar from "../../components/Navbar";
 import Footer from "../../components/Footer";
 import Galeria from "../../components/Galeria";
+import Ola from "../../components/Ola";
 import Reveal from "../../components/Reveal";
 import {
   obtenerConfig,
@@ -99,13 +100,14 @@ export default function SeccionDetalleClient({ slug }: { slug: string }) {
             >
               ← Volver al inicio
             </Link>
-            <h1 className="text-4xl font-extrabold text-white sm:text-5xl">
+            <h1 className="text-4xl font-extrabold uppercase tracking-tight text-white sm:text-5xl">
               {titulo}
             </h1>
             <p className="mx-auto mt-4 max-w-2xl text-lg text-white/85">
               {descripcion}
             </p>
           </div>
+          <Ola className="text-oqua-white" />
         </section>
 
         {detalle && (
@@ -139,6 +141,7 @@ export default function SeccionDetalleClient({ slug }: { slug: string }) {
               )}
             </div>
           </Reveal>
+          <Ola className="text-oqua-ink" />
         </section>
       </main>
       <Footer config={config} />

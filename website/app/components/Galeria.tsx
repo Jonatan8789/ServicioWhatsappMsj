@@ -9,7 +9,10 @@ export default function Galeria({ items }: { items: ItemGaleria[] }) {
     <section className="bg-oqua-mist py-20">
       <div className="mx-auto max-w-6xl px-6">
         <Reveal>
-          <h2 className="text-center text-3xl font-extrabold text-oqua-ink sm:text-4xl">
+          <p className="text-center text-xs font-bold uppercase tracking-[0.35em] text-oqua-accent-dark">
+            Galería
+          </p>
+          <h2 className="mt-3 text-center text-3xl font-extrabold uppercase tracking-tight text-oqua-ink sm:text-4xl">
             Así se vive OQUA
           </h2>
         </Reveal>

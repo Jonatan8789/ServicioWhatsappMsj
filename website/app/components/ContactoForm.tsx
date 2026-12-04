@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { enviarContacto } from "@/lib/data";
 import { SitioConfig } from "@/lib/types";
+import Ola from "./Ola";
 import Reveal from "./Reveal";
 
 type Estado = "idle" | "enviando" | "ok" | "faltan_datos" | "error";
@@ -38,7 +39,10 @@ export default function ContactoForm({ config }: { config: SitioConfig }) {
     <section id="contacto" className="mx-auto max-w-6xl px-6 py-20">
       <Reveal className="grid gap-10 lg:grid-cols-2">
         <div>
-          <h2 className="text-3xl font-extrabold text-oqua-ink sm:text-4xl">
+          <p className="text-xs font-bold uppercase tracking-[0.35em] text-oqua-accent-dark">
+            Contacto
+          </p>
+          <h2 className="mt-3 text-3xl font-extrabold uppercase tracking-tight text-oqua-ink sm:text-4xl">
             ¿Tenés otra consulta?
           </h2>
           <p className="mt-3 text-oqua-ink-soft">
@@ -110,6 +114,7 @@ export default function ContactoForm({ config }: { config: SitioConfig }) {
           )}
         </form>
       </Reveal>
+      <Ola className="text-oqua-ink" />
     </section>
   );
 }

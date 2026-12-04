@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { SeccionSitio } from "@/lib/types";
+import Ola from "./Ola";
 import Reveal from "./Reveal";
 
 const SECCIONES_POR_DEFECTO: SeccionSitio[] = [
@@ -46,65 +47,81 @@ const SECCIONES_POR_DEFECTO: SeccionSitio[] = [
   },
 ];
 
+// Bloques editoriales a pantalla completa en vez de un grid de tarjetas
+// iguales: foto grande (o, si el club todavía no cargó ninguna, un panel
+// con el número de orden como marca de agua) alternando lado con el texto.
 export default function Secciones({ secciones }: { secciones: SeccionSitio[] }) {
   const lista = secciones.length > 0 ? secciones : SECCIONES_POR_DEFECTO;
 
   return (
-    <section className="mx-auto max-w-6xl px-6 py-20">
-      <Reveal>
-        <h2 className="text-center text-3xl font-extrabold text-oqua-ink sm:text-4xl">
-          Todo lo que necesitás, en un solo club
-        </h2>
-        <p className="mx-auto mt-3 max-w-2xl text-center text-oqua-ink-soft">
-          Natación, pádel, gimnasio y buffet — pensado para toda la familia.
-          Tocá cada uno para ver el detalle.
-        </p>
-      </Reveal>
+    <section className="bg-oqua-white py-20">
+      <div className="mx-auto max-w-6xl px-6">
+        <Reveal>
+          <p className="text-center text-xs font-bold uppercase tracking-[0.35em] text-oqua-accent-dark">
+            Nuestras áreas
+          </p>
+          <h2 className="mt-3 text-center text-3xl font-extrabold uppercase tracking-tight text-oqua-ink sm:text-4xl">
+            Todo lo que necesitás, en un solo club
+          </h2>
+        </Reveal>
 
-      <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        {lista.map((s, i) => (
-          <Reveal key={s.id} delay={i * 90}>
-            <Link
-              href={`/secciones/${s.id}`}
-              prefetch={false}
-              className="group flex h-full flex-col overflow-hidden rounded-2xl border border-oqua-ink/10 bg-white shadow-sm transition duration-300 hover:-translate-y-2 hover:shadow-2xl hover:shadow-oqua-ink/10"
-            >
-              <div className="relative h-44 w-full overflow-hidden bg-oqua-mist">
-                {s.imagenUrl ? (
-                  <Image
-                    src={s.imagenUrl}
-                    alt={s.titulo}
-                    fill
-                    className="object-cover transition duration-500 group-hover:scale-110"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-oqua-ink/20 transition group-hover:text-oqua-accent/60">
-                    <WaveIcon />
+        <div className="mt-14 flex flex-col gap-10 sm:gap-14">
+          {lista.map((s, i) => {
+            const numero = String(i + 1).padStart(2, "0");
+            const invertido = i % 2 === 1;
+            return (
+              <Reveal key={s.id} delay={Math.min(i, 3) * 80}>
+                <article
+                  id={s.id}
+                  className="grid scroll-mt-24 overflow-hidden rounded-[2rem] shadow-xl shadow-oqua-ink/10 lg:grid-cols-2"
+                >
+                  <div
+                    className={`relative min-h-[240px] lg:min-h-[380px] ${
+                      invertido ? "lg:order-2" : ""
+                    }`}
+                  >
+                    {s.imagenUrl ? (
+                      <Image
+                        src={s.imagenUrl}
+                        alt={s.titulo}
+                        fill
+                        className="object-cover transition duration-700 hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center overflow-hidden bg-gradient-to-br from-oqua-ink via-oqua-ink-light to-oqua-ink-soft">
+                        <span className="select-none text-[8rem] font-black leading-none text-white/10 sm:text-[11rem]">
+                          {numero}
+                        </span>
+                      </div>
+                    )}
                   </div>
-                )}
-                <div className="absolute inset-0 bg-gradient-to-t from-oqua-ink/40 via-transparent to-transparent opacity-0 transition group-hover:opacity-100" />
-              </div>
-              <div className="flex flex-1 flex-col gap-2 p-5">
-                <h3 className="text-xl font-bold text-oqua-ink">{s.titulo}</h3>
-                <p className="flex-1 text-sm text-oqua-ink-soft">{s.descripcion}</p>
-                <span className="mt-1 inline-flex items-center gap-1 text-sm font-bold text-oqua-accent-dark">
-                  Ver más
-                  <span className="transition group-hover:translate-x-1">→</span>
-                </span>
-              </div>
-            </Link>
-          </Reveal>
-        ))}
-      </div>
-    </section>
-  );
-}
 
-function WaveIcon() {
-  return (
-    <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-      <path d="M2 17c1.5-1.5 3-1.5 4.5 0s3 1.5 4.5 0 3-1.5 4.5 0 3 1.5 4.5 0" strokeLinecap="round" />
-      <path d="M2 12c1.5-1.5 3-1.5 4.5 0s3 1.5 4.5 0 3-1.5 4.5 0 3 1.5 4.5 0" strokeLinecap="round" opacity="0.5" />
-    </svg>
+                  <div className="flex flex-col justify-center gap-4 bg-oqua-mist p-8 sm:p-12">
+                    <span className="text-sm font-black tracking-widest text-oqua-accent-dark">
+                      {numero}
+                    </span>
+                    <h3 className="text-2xl font-extrabold uppercase tracking-tight text-oqua-ink sm:text-3xl">
+                      {s.titulo}
+                    </h3>
+                    <p className="text-oqua-ink-soft">{s.descripcion}</p>
+                    <Link
+                      href={`/secciones/${s.id}`}
+                      prefetch={false}
+                      className="group mt-2 inline-flex w-fit items-center gap-2 text-sm font-bold text-oqua-ink"
+                    >
+                      Conocé más
+                      <span className="transition group-hover:translate-x-1.5">
+                        →
+                      </span>
+                    </Link>
+                  </div>
+                </article>
+              </Reveal>
+            );
+          })}
+        </div>
+      </div>
+      <Ola className="text-oqua-mist" />
+    </section>
   );
 }
