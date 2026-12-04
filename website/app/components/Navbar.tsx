@@ -3,12 +3,16 @@
 import Image from "next/image";
 import { useState } from "react";
 
+// Con "/" adelante para que funcionen igual desde el home (ancla en la
+// misma página) que desde /secciones/[slug] (primero navega al home y
+// recién ahí hace scroll al ancla) — sin esto, en las páginas de detalle
+// el menú del header no hacía nada.
 const ENLACES = [
-  { href: "#natatorio", label: "Natatorio" },
-  { href: "#padel", label: "Pádel" },
-  { href: "#gimnasio", label: "Gimnasio" },
-  { href: "#buffet", label: "Buffet" },
-  { href: "#contacto", label: "Contacto" },
+  { href: "/#natatorio", label: "Natatorio" },
+  { href: "/#padel", label: "Pádel" },
+  { href: "/#gimnasio", label: "Gimnasio" },
+  { href: "/#buffet", label: "Buffet" },
+  { href: "/#contacto", label: "Contacto" },
 ];
 
 export default function Navbar({ urlPortalSocios }: { urlPortalSocios: string }) {
@@ -17,7 +21,7 @@ export default function Navbar({ urlPortalSocios }: { urlPortalSocios: string })
   return (
     <header className="sticky top-0 z-50 border-b border-white/10 bg-oqua-ink/95 backdrop-blur">
       <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-        <a href="#inicio" className="flex items-center gap-2">
+        <a href="/#inicio" className="flex items-center gap-2">
           <Image
             src="/logo-oqua.png"
             alt="OQUA Club Deportivo"
