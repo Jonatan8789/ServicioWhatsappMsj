@@ -44,7 +44,6 @@ export async function generateMetadata(): Promise<Metadata> {
       "buffet",
       config.nombreClub,
     ].filter(Boolean),
-    icons: { icon: "/logo-oqua.png" },
     openGraph: {
       title: titulo,
       description: descripcion,
