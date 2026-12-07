@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../auth/auth_services.dart';
+import '../../theme/oqua_colors.dart';
 import 'profesor_dashboard_page.dart';
 
 /// Login móvil dedicado para profesores — antes este rol no tenía ninguna
@@ -21,7 +22,6 @@ class ProfesorLoginPage extends StatefulWidget {
 
 class _ProfesorLoginPageState extends State<ProfesorLoginPage> {
   bool _cargando = false;
-  static const Color primaryColor = Color(0xFF0A3B43);
 
   void _mostrarMensaje(String mensaje, Color color) {
     if (!mounted) return;
@@ -43,7 +43,7 @@ class _ProfesorLoginPageState extends State<ProfesorLoginPage> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           title: const Row(
             children: [
-              Icon(Icons.badge_outlined, color: primaryColor),
+              Icon(Icons.badge_outlined, color: OquaColors.petrol),
               SizedBox(width: 10),
               Text('Vinculación de Profesor'),
             ],
@@ -54,7 +54,7 @@ class _ProfesorLoginPageState extends State<ProfesorLoginPage> {
             children: [
               const Text(
                 'Ingresá tu DNI para vincular tu cuenta con tu ficha de profesor en el club:',
-                style: TextStyle(fontSize: 13, color: Colors.black54),
+                style: TextStyle(fontSize: 13, color: OquaColors.textSecondary),
               ),
               const SizedBox(height: 16),
               TextField(
@@ -63,9 +63,9 @@ class _ProfesorLoginPageState extends State<ProfesorLoginPage> {
                 decoration: InputDecoration(
                   labelText: 'Número de DNI',
                   hintText: 'Ej: 38123456',
-                  prefixIcon: const Icon(Icons.pin, color: primaryColor),
+                  prefixIcon: const Icon(Icons.pin, color: OquaColors.petrol),
                   filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
+                  fillColor: OquaColors.background,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -76,11 +76,11 @@ class _ProfesorLoginPageState extends State<ProfesorLoginPage> {
           actions: [
             TextButton(
               onPressed: vinculando ? null : () => Navigator.pop(dialogContext),
-              child: const Text('Cancelar', style: TextStyle(color: Colors.grey)),
+              child: const Text('Cancelar', style: TextStyle(color: OquaColors.textSecondary)),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: primaryColor,
+                backgroundColor: OquaColors.petrol,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -225,28 +225,28 @@ class _ProfesorLoginPageState extends State<ProfesorLoginPage> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.sports_rounded, size: 70, color: primaryColor),
+                const Icon(Icons.sports_rounded, size: 70, color: OquaColors.petrol),
                 const SizedBox(height: 12),
                 const Text(
                   'OQUA CLUB DEPORTIVO',
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
-                    color: primaryColor,
+                    color: OquaColors.petrol,
                     letterSpacing: 1.1,
                   ),
                 ),
                 const Text(
                   'Portal Móvil para Profesores',
-                  style: TextStyle(color: Colors.grey, fontSize: 14),
+                  style: TextStyle(color: OquaColors.textSecondary, fontSize: 14),
                 ),
                 const SizedBox(height: 36),
                 _cargando
-                    ? const CircularProgressIndicator(color: primaryColor)
+                    ? const CircularProgressIndicator(color: OquaColors.petrol)
                     : OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size.fromHeight(52),
-                          side: BorderSide(color: Colors.grey.shade400),
+                          side: BorderSide(color: OquaColors.surfaceBorder),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -254,12 +254,12 @@ class _ProfesorLoginPageState extends State<ProfesorLoginPage> {
                         icon: const Icon(
                           Icons.g_mobiledata_rounded,
                           size: 30,
-                          color: primaryColor,
+                          color: OquaColors.petrol,
                         ),
                         label: const Text(
                           'Ingresar con Gmail',
                           style: TextStyle(
-                            color: Color(0xFF0F172A),
+                            color: OquaColors.textPrimary,
                             fontWeight: FontWeight.bold,
                             fontSize: 15,
                           ),

@@ -7,16 +7,42 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'socio_model.dart';
+import 'asignacion_deportiva_model.dart';
 import 'bloque_horario_model.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
+
+/// Un (día, bloque horario) dentro de una [_AsignacionFormState] en edición.
+class _HorarioFormState {
+  String? dia;
+  String? idBloqueHorario;
+}
+
+/// Estado de edición de una "card" de deporte en el formulario. Se convierte
+/// en un [AsignacionDeportivaModel] recién al guardar.
+class _AsignacionFormState {
+  // Preserva el id original de la asignación entre guardados sucesivos (no
+  // se regenera cada vez) para que las claves de facturación/créditos que
+  // dependen de él (`socioId_asignacionId`, doc de créditos por deporte) se
+  // mantengan estables. Queda null para una asignación recién agregada en
+  // esta edición, y recién ahí el modelo le genera un id nuevo.
+  String? id;
+  String? deporte;
+  String? frecuencia;
+  bool activo = true;
+  List<_HorarioFormState> horarios = [_HorarioFormState()];
+}
 
 class EditarSocioPage extends StatefulWidget {
   final SocioModel socio;
   final VoidCallback onVolver;
+  final bool esAdmin;
 
   const EditarSocioPage({
     super.key,
     required this.socio,
     required this.onVolver,
+    this.esAdmin = false,
   });
 
   @override
@@ -33,6 +59,11 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
   late TextEditingController _telefonoController;
   late TextEditingController _emailController;
   late TextEditingController _contactoEmergenciaController;
+  late TextEditingController _contactoEmergencia2Controller;
+  late TextEditingController _obraSocialNombreController;
+  late TextEditingController _obraSocialNumeroController;
+  late TextEditingController _obraSocialPlanController;
+  late TextEditingController _numeroSocioController;
 
   late bool _esEstudianteEscuela;
   late TextEditingController _colegioController;
@@ -47,15 +78,14 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
   String? _fotoNombre;
   Uint8List? _aptoBytes;
   String? _aptoNombre;
+  Uint8List? _fichaAdminBytes;
+  String? _fichaAdminNombre;
 
   List<String> _opcionesDeportes = [];
   List<String> _opcionesFrecuencia = [];
   List<BloqueHorarioModel> _opcionesHorarios = [];
 
-  String? _deporteSeleccionado;
-  String? _frecuenciaSeleccionada;
-  String? _bloqueHorarioSeleccionadoId;
-  List<String> _diasSeleccionados = [];
+  List<_AsignacionFormState> _asignaciones = [];
 
   final List<String> _diasSemana = [
     'Lunes',
@@ -76,6 +106,21 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
     _contactoEmergenciaController = TextEditingController(
       text: widget.socio.contactoEmergencia,
     );
+    _contactoEmergencia2Controller = TextEditingController(
+      text: widget.socio.contactoEmergencia2,
+    );
+    _obraSocialNombreController = TextEditingController(
+      text: widget.socio.obraSocialNombre,
+    );
+    _obraSocialNumeroController = TextEditingController(
+      text: widget.socio.obraSocialNumero,
+    );
+    _obraSocialPlanController = TextEditingController(
+      text: widget.socio.obraSocialPlan,
+    );
+    _numeroSocioController = TextEditingController(
+      text: widget.socio.numeroSocio,
+    );
 
     _esEstudianteEscuela = widget.socio.esEstudianteEscuela;
     _colegioController = TextEditingController(
@@ -93,10 +138,26 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
     _vencimientoPediculosisMicosis =
         widget.socio.vencimientoPediculosisMicosis;
 
-    _deporteSeleccionado = widget.socio.deporte;
-    _frecuenciaSeleccionada = widget.socio.frecuencia;
-    _bloqueHorarioSeleccionadoId = widget.socio.idBloqueHorario;
-    _diasSeleccionados = List<String>.from(widget.socio.dias);
+    _asignaciones = widget.socio.asignacionesDeportivas.isNotEmpty
+        ? widget.socio.asignacionesDeportivas
+              .map(
+                (a) => _AsignacionFormState()
+                  ..id = a.id
+                  ..deporte = a.deporte
+                  ..frecuencia = a.frecuencia
+                  ..activo = a.activo
+                  ..horarios = a.horarios.isNotEmpty
+                      ? a.horarios
+                            .map(
+                              (h) => _HorarioFormState()
+                                ..dia = h.dia
+                                ..idBloqueHorario = h.idBloqueHorario,
+                            )
+                            .toList()
+                      : [_HorarioFormState()],
+              )
+              .toList()
+        : [_AsignacionFormState()];
 
     _cargarDatosSocioYConfig();
   }
@@ -108,6 +169,11 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
     _telefonoController.dispose();
     _emailController.dispose();
     _contactoEmergenciaController.dispose();
+    _contactoEmergencia2Controller.dispose();
+    _obraSocialNombreController.dispose();
+    _obraSocialNumeroController.dispose();
+    _obraSocialPlanController.dispose();
+    _numeroSocioController.dispose();
     _colegioController.dispose();
     _gradoAnioController.dispose();
     _descuentoPorcentajeController.dispose();
@@ -213,6 +279,22 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
     }
   }
 
+  Future<void> _seleccionarFichaAdministrativa() async {
+    final resultado = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png'],
+      withData: true,
+    );
+    if (resultado != null && resultado.files.first.bytes != null) {
+      final bytes = resultado.files.first.bytes!;
+      if (!_archivoDentroDelLimite(bytes.length)) return;
+      setState(() {
+        _fichaAdminBytes = bytes;
+        _fichaAdminNombre = resultado.files.first.name;
+      });
+    }
+  }
+
   // 🚨 Antes devolvía '' en error — indistinguible de "subida exitosa a un
   // archivo vacío" para el llamador, que terminaba pisando la URL buena
   // existente con ''. Ahora null en error hace explícito el fallo.
@@ -265,9 +347,57 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
     try {
       String fotoUrlFinal = widget.socio.fotoUrl;
       String aptoUrlFinal = widget.socio.aptoUrl;
+      String fichaAdminUrlFinal = widget.socio.fichaAdministrativaUrl;
       bool fotoFallo = false;
       bool aptoFallo = false;
+      bool fichaAdminFallo = false;
       final dni = _dniController.text.trim();
+
+      // 🔢 Edición de N° de Socio sólo para admin — chequeo blando (aviso,
+      // no bloqueo: el relevamiento no encontró ninguna parte del sistema
+      // que dependa de que sea único, pero es un dato sensible para el
+      // staff así que vale la pena avisar antes de pisarlo).
+      final nuevoNumeroSocio = widget.esAdmin
+          ? _numeroSocioController.text.trim()
+          : widget.socio.numeroSocio;
+      if (widget.esAdmin &&
+          nuevoNumeroSocio.isNotEmpty &&
+          nuevoNumeroSocio != widget.socio.numeroSocio) {
+        final colision = await FirebaseFirestore.instance
+            .collection('socios')
+            .where('numeroSocio', isEqualTo: nuevoNumeroSocio)
+            .limit(1)
+            .get();
+        final yaExisteEnOtroSocio =
+            colision.docs.isNotEmpty && colision.docs.first.id != widget.socio.id;
+        if (yaExisteEnOtroSocio && mounted) {
+          final continuar = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => OquaDialog(
+              title: const Text('N° de Socio ya utilizado'),
+              content: Text(
+                'El N° "$nuevoNumeroSocio" ya está asignado a otro socio '
+                '(${colision.docs.first.data()['nombre'] ?? 'sin nombre'}). '
+                '¿Guardar de todas formas?',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Cancelar'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Guardar igual'),
+                ),
+              ],
+            ),
+          );
+          if (continuar != true) {
+            setState(() => _guardando = false);
+            return;
+          }
+        }
+      }
 
       if (_fotoBytes != null && _fotoNombre != null) {
         final resultado = await _subirArchivo(
@@ -297,20 +427,61 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
           aptoFallo = true; // 🚨 conserva aptoUrlFinal = widget.socio.aptoUrl
         }
       }
+      if (_fichaAdminBytes != null && _fichaAdminNombre != null) {
+        final resultado = await _subirArchivo(
+          _fichaAdminBytes!,
+          'socios/fichas_administrativas',
+          dni.isEmpty ? 'ficha' : dni,
+          _fichaAdminNombre!,
+        );
+        if (resultado != null) {
+          await _borrarArchivoAnterior(widget.socio.fichaAdministrativaUrl);
+          fichaAdminUrlFinal = resultado;
+        } else {
+          fichaAdminFallo = true;
+        }
+      }
 
       final numLimpio = _telefonoController.text.replaceAll(
         RegExp(r'[\s\-\+]'),
         '',
       );
 
+      final List<AsignacionDeportivaModel> asignacionesFinal = [];
+      for (final a in _asignaciones) {
+        if (a.deporte == null || a.deporte!.isEmpty) continue;
+        final horarios = a.horarios
+            .where((h) => h.dia != null && h.idBloqueHorario != null)
+            .map(
+              (h) => HorarioAsignacion(
+                dia: h.dia!,
+                idBloqueHorario: h.idBloqueHorario!,
+              ),
+            )
+            .toList();
+        asignacionesFinal.add(
+          AsignacionDeportivaModel(
+            id: a.id,
+            deporte: a.deporte!,
+            frecuencia: a.frecuencia ?? 'Sin Especificar',
+            horarios: horarios,
+            activo: a.activo,
+          ),
+        );
+      }
+      final mirror = mirrorDeportivoDesdeAsignaciones(asignacionesFinal);
+
       final socioActualizado = SocioModel(
         id: widget.socio.id,
-        numeroSocio: widget.socio.numeroSocio,
+        numeroSocio: nuevoNumeroSocio.isNotEmpty
+            ? nuevoNumeroSocio
+            : widget.socio.numeroSocio,
         nombre: _nombreController.text.trim(),
         dni: dni,
         telefono: numLimpio,
         fotoUrl: fotoUrlFinal,
         aptoUrl: aptoUrlFinal,
+        fichaAdministrativaUrl: fichaAdminUrlFinal,
         fechaAlta: widget.socio.fechaAlta,
         activo: widget.socio.activo,
         matriculaAlDia: widget.socio.matriculaAlDia,
@@ -327,10 +498,17 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
             _vencimientoPediculosisMicosis ??
             DateTime.now().add(const Duration(days: 182)),
         contactoEmergencia: _contactoEmergenciaController.text.trim(),
-        deporte: _deporteSeleccionado ?? 'Socio Natatorio',
-        frecuencia: _frecuenciaSeleccionada ?? 'Sin Especificar',
-        dias: _diasSeleccionados,
-        idBloqueHorario: _bloqueHorarioSeleccionadoId ?? '',
+        contactoEmergencia2: _contactoEmergencia2Controller.text.trim(),
+        obraSocialNombre: _obraSocialNombreController.text.trim(),
+        obraSocialNumero: _obraSocialNumeroController.text.trim(),
+        obraSocialPlan: _obraSocialPlanController.text.trim(),
+        asignacionesDeportivas: asignacionesFinal,
+        deporte: mirror.deporte.isEmpty ? 'Socio Natatorio' : mirror.deporte,
+        frecuencia: mirror.frecuencia.isEmpty
+            ? 'Sin Especificar'
+            : mirror.frecuencia,
+        dias: mirror.dias,
+        idBloqueHorario: mirror.idBloqueHorario,
         saldoCuentaCorriente: widget.socio.saldoCuentaCorriente,
         esEstudianteEscuela: _esEstudianteEscuela,
         colegioInstitucion: _esEstudianteEscuela
@@ -343,6 +521,12 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
             ? (double.tryParse(_descuentoPorcentajeController.text.trim()) ??
                   0.0)
             : 0.0,
+        // 🚨 Esta pantalla no tiene UI para tocar la promo de ingreso (se
+        // asigna una sola vez en Alta) — hay que pasarla tal cual para no
+        // perderla en cada edición normal del socio.
+        descuentoIngresoPorcentaje: widget.socio.descuentoIngresoPorcentaje,
+        descuentoIngresoHasta: widget.socio.descuentoIngresoHasta,
+        promoIngresoNombre: widget.socio.promoIngresoNombre,
       );
 
       final mapData = socioActualizado.toFirestore();
@@ -354,11 +538,11 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
           .update(mapData);
 
       if (mounted) {
-        if (fotoFallo || aptoFallo) {
+        if (fotoFallo || aptoFallo || fichaAdminFallo) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'Datos actualizados, pero ${[if (fotoFallo) 'la foto', if (aptoFallo) 'el apto médico'].join(' y ')} no se pudo subir — se conservó el archivo anterior. Reintentá más tarde.',
+                'Datos actualizados, pero ${[if (fotoFallo) 'la foto', if (aptoFallo) 'el apto médico', if (fichaAdminFallo) 'la ficha administrativa'].join(' y ')} no se pudo subir — se conservó el archivo anterior. Reintentá más tarde.',
               ),
               backgroundColor: Colors.orange,
             ),
@@ -387,6 +571,159 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
     }
   }
 
+  Widget _buildCardAsignacionDeportiva(int index, _AsignacionFormState asign) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: OquaColors.surfaceMuted,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: OquaColors.surfaceBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Deporte ${index + 1}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: OquaColors.aqua,
+                  ),
+                ),
+              ),
+              if (_asignaciones.length > 1)
+                IconButton(
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: OquaColors.danger,
+                  ),
+                  tooltip: 'Quitar este deporte',
+                  onPressed: () =>
+                      setState(() => _asignaciones.removeAt(index)),
+                ),
+              Switch(
+                value: asign.activo,
+                activeColor: OquaColors.aqua,
+                onChanged: (val) => setState(() => asign.activo = val),
+              ),
+              const Text('Activo', style: TextStyle(fontSize: 13)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            decoration: const InputDecoration(
+              labelText: 'Deporte',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.sports_rounded),
+            ),
+            value: _opcionesDeportes.contains(asign.deporte)
+                ? asign.deporte
+                : null,
+            items: _opcionesDeportes
+                .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                .toList(),
+            onChanged: (val) => setState(() => asign.deporte = val),
+          ),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            decoration: const InputDecoration(
+              labelText: 'Frecuencia Semanal',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.calendar_month_rounded),
+            ),
+            value: _opcionesFrecuencia.contains(asign.frecuencia)
+                ? asign.frecuencia
+                : null,
+            items: _opcionesFrecuencia
+                .map((f) => DropdownMenuItem(value: f, child: Text(f)))
+                .toList(),
+            onChanged: (val) => setState(() => asign.frecuencia = val),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Días y horarios:',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+          ),
+          const SizedBox(height: 8),
+          ...asign.horarios.asMap().entries.map((entry) {
+            final hIndex = entry.key;
+            final horario = entry.value;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      decoration: const InputDecoration(
+                        labelText: 'Día',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      value: _diasSemana.contains(horario.dia)
+                          ? horario.dia
+                          : null,
+                      items: _diasSemana
+                          .map(
+                            (d) => DropdownMenuItem(value: d, child: Text(d)),
+                          )
+                          .toList(),
+                      onChanged: (val) =>
+                          setState(() => horario.dia = val),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      decoration: const InputDecoration(
+                        labelText: 'Horario',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      value:
+                          _opcionesHorarios.any(
+                            (h) => h.id == horario.idBloqueHorario,
+                          )
+                          ? horario.idBloqueHorario
+                          : null,
+                      items: _opcionesHorarios
+                          .map(
+                            (h) => DropdownMenuItem(
+                              value: h.id,
+                              child: Text(
+                                h.etiquetaVisual,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (val) =>
+                          setState(() => horario.idBloqueHorario = val),
+                    ),
+                  ),
+                  if (asign.horarios.length > 1)
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      onPressed: () =>
+                          setState(() => asign.horarios.removeAt(hIndex)),
+                    ),
+                ],
+              ),
+            );
+          }),
+          TextButton.icon(
+            onPressed: () =>
+                setState(() => asign.horarios.add(_HorarioFormState())),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Agregar horario'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_cargandoConfig) {
@@ -394,12 +731,12 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       body: Column(
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-            color: Colors.white,
+            color: OquaColors.surface,
             child: Row(
               children: [
                 IconButton(
@@ -417,7 +754,7 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
                     style: const TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF0F172A),
+                      color: OquaColors.textPrimary,
                     ),
                   ),
                 ),
@@ -437,7 +774,7 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
                 final Widget panelDatosPersonales = Container(
                   padding: EdgeInsets.all(esMovil ? 20 : 32),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: OquaColors.surface,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Column(
@@ -448,7 +785,7 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: Colors.blueAccent,
+                          color: OquaColors.aqua,
                         ),
                       ),
                       const SizedBox(height: 24),
@@ -457,7 +794,7 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
                           children: [
                             CircleAvatar(
                               radius: 65,
-                              backgroundColor: Colors.grey.shade200,
+                              backgroundColor: OquaColors.surfaceMuted,
                               child: _fotoBytes != null
                                   ? ClipRRect(
                                       borderRadius: BorderRadius.circular(65),
@@ -480,27 +817,27 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
                                               fit: BoxFit.cover,
                                               placeholder: (context, url) =>
                                                   const CircularProgressIndicator(
-                                                    color: Colors.teal,
+                                                    color: OquaColors.aqua,
                                                   ),
                                               errorWidget: (_, __, ___) =>
                                                   const Icon(
                                                     Icons.person_rounded,
                                                     size: 60,
-                                                    color: Colors.grey,
+                                                    color: OquaColors.textSecondary,
                                                   ),
                                             ),
                                           )
                                         : const Icon(
                                             Icons.person_rounded,
                                             size: 60,
-                                            color: Colors.grey,
+                                            color: OquaColors.textSecondary,
                                           )),
                             ),
                             Positioned(
                               bottom: 0,
                               right: 0,
                               child: CircleAvatar(
-                                backgroundColor: Colors.teal,
+                                backgroundColor: OquaColors.aqua,
                                 radius: 20,
                                 child: IconButton(
                                   icon: const Icon(
@@ -523,7 +860,7 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
                               _fotoNombre!,
                               style: const TextStyle(
                                 fontSize: 12,
-                                color: Colors.grey,
+                                color: OquaColors.textSecondary,
                               ),
                             ),
                           ),
@@ -542,6 +879,34 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
                             ? 'El Apellido y Nombre es obligatorio'
                             : null,
                       ),
+                      const SizedBox(height: 20),
+
+                      // 🔢 N° de Socio: sólo el admin puede corregirlo (ej.
+                      // un alta nueva que en realidad ya tenía un número
+                      // legacy asignado). El resto del staff lo ve fijo.
+                      if (widget.esAdmin)
+                        TextFormField(
+                          controller: _numeroSocioController,
+                          decoration: const InputDecoration(
+                            labelText: 'N° de Socio',
+                            helperText:
+                                'Editable sólo por admin — usar con cuidado.',
+                            border: OutlineInputBorder(),
+                            prefixIcon: Icon(Icons.badge_outlined),
+                          ),
+                        )
+                      else
+                        ListTile(
+                          leading: const Icon(
+                            Icons.badge_outlined,
+                            color: OquaColors.textSecondary,
+                          ),
+                          title: Text('N° de Socio: ${widget.socio.numeroSocio}'),
+                          shape: RoundedRectangleBorder(
+                            side: BorderSide(color: OquaColors.surfaceBorder),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
                       const SizedBox(height: 20),
 
                       // 🟡 CAMPOS OPCIONALES
@@ -580,7 +945,7 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
                       ListTile(
                         leading: const Icon(
                           Icons.cake_rounded,
-                          color: Colors.teal,
+                          color: OquaColors.aqua,
                         ),
                         title: Text(
                           _fechaNacimiento == null
@@ -588,7 +953,7 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
                               : 'Nacimiento: ${DateFormat('dd/MM/yyyy').format(_fechaNacimiento!)}',
                         ),
                         shape: RoundedRectangleBorder(
-                          side: BorderSide(color: Colors.grey.shade300),
+                          side: BorderSide(color: OquaColors.surfaceBorder),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         onTap: () async {
@@ -609,7 +974,7 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: Colors.blueAccent,
+                          color: OquaColors.aqua,
                         ),
                       ),
                       const SizedBox(height: 24),
@@ -622,17 +987,26 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
                         ),
                       ),
                       const SizedBox(height: 20),
+                      TextFormField(
+                        controller: _contactoEmergencia2Controller,
+                        decoration: const InputDecoration(
+                          labelText: 'Contacto de Emergencia 2 (Opcional)',
+                          border: OutlineInputBorder(),
+                          prefixIcon: Icon(Icons.phone_in_talk_rounded),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          border: Border.all(color: Colors.grey.shade300),
+                          border: Border.all(color: OquaColors.surfaceBorder),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Row(
                           children: [
                             ElevatedButton.icon(
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.teal.shade700,
+                                backgroundColor: OquaColors.deepTeal,
                                 foregroundColor: Colors.white,
                               ),
                               icon: const Icon(Icons.cloud_upload_rounded),
@@ -650,8 +1024,8 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
                                   color:
                                       (_aptoNombre != null ||
                                           widget.socio.aptoUrl.isNotEmpty)
-                                      ? Colors.black87
-                                      : Colors.grey,
+                                      ? OquaColors.textPrimary
+                                      : OquaColors.textSecondary,
                                   fontSize: 13,
                                   fontWeight: _aptoNombre != null
                                       ? FontWeight.bold
@@ -679,11 +1053,67 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
                           ],
                         ),
                       ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: OquaColors.surfaceBorder),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: OquaColors.deepTeal,
+                                foregroundColor: Colors.white,
+                              ),
+                              icon: const Icon(Icons.folder_copy_rounded),
+                              label: const Text('Reemplazar Ficha Administrativa'),
+                              onPressed: _seleccionarFichaAdministrativa,
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Text(
+                                _fichaAdminNombre ??
+                                    (widget.socio.fichaAdministrativaUrl.isNotEmpty
+                                        ? 'Ficha previa cargada'
+                                        : 'Sin archivo'),
+                                style: TextStyle(
+                                  color:
+                                      (_fichaAdminNombre != null ||
+                                          widget.socio.fichaAdministrativaUrl
+                                              .isNotEmpty)
+                                      ? OquaColors.textPrimary
+                                      : OquaColors.textSecondary,
+                                  fontSize: 13,
+                                  fontWeight: _fichaAdminNombre != null
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (_fichaAdminNombre == null &&
+                                widget.socio.fichaAdministrativaUrl.isNotEmpty)
+                              TextButton.icon(
+                                onPressed: () => launchUrl(
+                                  Uri.parse(widget.socio.fichaAdministrativaUrl),
+                                  mode: LaunchMode.externalApplication,
+                                ),
+                                icon: const Icon(
+                                  Icons.visibility_outlined,
+                                  size: 18,
+                                ),
+                                label: const Text('Ver'),
+                              ),
+                          ],
+                        ),
+                      ),
                       const SizedBox(height: 20),
                       ListTile(
                         leading: const Icon(
                           Icons.verified_user_rounded,
-                          color: Colors.orange,
+                          color: OquaColors.warning,
                         ),
                         title: Text(
                           _vencimientoApto == null
@@ -691,7 +1121,7 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
                               : 'Vence el: ${DateFormat('dd/MM/yyyy').format(_vencimientoApto!)}',
                         ),
                         shape: RoundedRectangleBorder(
-                          side: BorderSide(color: Colors.grey.shade300),
+                          side: BorderSide(color: OquaColors.surfaceBorder),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         onTap: () async {
@@ -714,7 +1144,7 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
                       ListTile(
                         leading: const Icon(
                           Icons.coronavirus_rounded,
-                          color: Colors.deepPurple,
+                          color: OquaColors.aqua,
                         ),
                         title: Text(
                           _vencimientoPediculosisMicosis == null
@@ -722,7 +1152,7 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
                               : 'Vence el: ${DateFormat('dd/MM/yyyy').format(_vencimientoPediculosisMicosis!)}',
                         ),
                         shape: RoundedRectangleBorder(
-                          side: BorderSide(color: Colors.grey.shade300),
+                          side: BorderSide(color: OquaColors.surfaceBorder),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         onTap: () async {
@@ -745,6 +1175,50 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
                           }
                         },
                       ),
+                      const SizedBox(height: 40),
+                      const Text(
+                        'Obra Social (Opcional)',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: OquaColors.aqua,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      TextFormField(
+                        controller: _obraSocialNombreController,
+                        decoration: const InputDecoration(
+                          labelText: 'Obra Social',
+                          border: OutlineInputBorder(),
+                          prefixIcon: Icon(Icons.local_hospital_outlined),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: _obraSocialNumeroController,
+                              decoration: const InputDecoration(
+                                labelText: 'N° de Afiliado',
+                                border: OutlineInputBorder(),
+                                prefixIcon: Icon(Icons.badge_outlined),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: TextFormField(
+                              controller: _obraSocialPlanController,
+                              decoration: const InputDecoration(
+                                labelText: 'Plan (Opcional)',
+                                border: OutlineInputBorder(),
+                                prefixIcon: Icon(Icons.list_alt_rounded),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 );
@@ -752,7 +1226,7 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
                 final Widget panelDeportivo = Container(
                   padding: EdgeInsets.all(esMovil ? 20 : 32),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: OquaColors.surface,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Column(
@@ -763,102 +1237,28 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: Colors.blueAccent,
+                          color: OquaColors.aqua,
                         ),
                       ),
-                      const SizedBox(height: 24),
-                      DropdownButtonFormField<String>(
-                        decoration: const InputDecoration(
-                          labelText: 'Deporte Principal',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.sports_rounded),
-                        ),
-                        value: _opcionesDeportes.contains(_deporteSeleccionado)
-                            ? _deporteSeleccionado
-                            : null,
-                        items: _opcionesDeportes
-                            .map(
-                              (d) => DropdownMenuItem(value: d, child: Text(d)),
-                            )
-                            .toList(),
-                        onChanged: (val) =>
-                            setState(() => _deporteSeleccionado = val),
-                      ),
-                      const SizedBox(height: 20),
-                      DropdownButtonFormField<String>(
-                        decoration: const InputDecoration(
-                          labelText: 'Frecuencia Semanal',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.calendar_month_rounded),
-                        ),
-                        value:
-                            _opcionesFrecuencia.contains(
-                              _frecuenciaSeleccionada,
-                            )
-                            ? _frecuenciaSeleccionada
-                            : null,
-                        items: _opcionesFrecuencia
-                            .map(
-                              (f) => DropdownMenuItem(value: f, child: Text(f)),
-                            )
-                            .toList(),
-                        onChanged: (val) =>
-                            setState(() => _frecuenciaSeleccionada = val),
-                      ),
-                      const SizedBox(height: 20),
-                      DropdownButtonFormField<String>(
-                        decoration: const InputDecoration(
-                          labelText: 'Bloque Horario',
-                          border: OutlineInputBorder(),
-                          prefixIcon: Icon(Icons.access_time_filled_rounded),
-                        ),
-                        value:
-                            _opcionesHorarios.any(
-                              (h) => h.id == _bloqueHorarioSeleccionadoId,
-                            )
-                            ? _bloqueHorarioSeleccionadoId
-                            : null,
-                        items: _opcionesHorarios
-                            .map(
-                              (h) => DropdownMenuItem(
-                                value: h.id,
-                                child: Text(h.etiquetaVisual),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (val) =>
-                            setState(() => _bloqueHorarioSeleccionadoId = val),
-                      ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 4),
                       const Text(
-                        'Días Permitidos:',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
+                        'Un socio puede practicar más de un deporte: agregá uno por cada actividad, con sus propios días y horarios.',
+                        style: TextStyle(fontSize: 13, color: OquaColors.textMuted),
                       ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: _diasSemana.map((dia) {
-                          final seleccionado = _diasSeleccionados.contains(dia);
-                          return FilterChip(
-                            label: Text(dia),
-                            selected: seleccionado,
-                            selectedColor: Colors.blue.withValues(alpha: 0.2),
-                            checkmarkColor: Colors.blue,
-                            onSelected: (bool estado) {
-                              setState(() {
-                                if (estado) {
-                                  _diasSeleccionados.add(dia);
-                                } else {
-                                  _diasSeleccionados.remove(dia);
-                                }
-                              });
-                            },
-                          );
-                        }).toList(),
+                      const SizedBox(height: 20),
+                      ..._asignaciones.asMap().entries.map(
+                        (entry) =>
+                            _buildCardAsignacionDeportiva(entry.key, entry.value),
+                      ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          onPressed: () => setState(
+                            () => _asignaciones.add(_AsignacionFormState()),
+                          ),
+                          icon: const Icon(Icons.add_rounded),
+                          label: const Text('Agregar otro deporte'),
+                        ),
                       ),
 
                       const SizedBox(height: 32),
@@ -873,12 +1273,12 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: Colors.blueAccent,
+                              color: OquaColors.aqua,
                             ),
                           ),
                           Switch(
                             value: _esEstudianteEscuela,
-                            activeColor: Colors.indigo,
+                            activeColor: OquaColors.aqua,
                             onChanged: (val) =>
                                 setState(() => _esEstudianteEscuela = val),
                           ),
@@ -925,30 +1325,12 @@ class _EditarSocioPageState extends State<EditarSocioPage> {
                       ],
 
                       const SizedBox(height: 40),
-                      _guardando
-                          ? const Center(child: CircularProgressIndicator())
-                          : ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF0F172A),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 20,
-                                ),
-                                minimumSize: const Size.fromHeight(50),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              icon: const Icon(Icons.check_circle_rounded),
-                              label: const Text(
-                                'Guardar Cambios',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              onPressed: _actualizarSocio,
-                            ),
+                      OquaButton(
+                        label: 'Guardar Cambios',
+                        icon: Icons.check_circle_rounded,
+                        loading: _guardando,
+                        onPressed: _actualizarSocio,
+                      ),
                     ],
                   ),
                 );

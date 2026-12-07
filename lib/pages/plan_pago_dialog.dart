@@ -4,6 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 import 'package:natatorio_app/features/socios/socio_model.dart';
+import '../theme/oqua_colors.dart';
+import '../theme/oqua_widgets.dart';
 
 class PlanPagoDialog extends StatefulWidget {
   final SocioModel socio;
@@ -261,7 +263,8 @@ Agradecemos tu compromiso para mantener tu cuenta al día.
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      backgroundColor: OquaColors.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(OquaRadius.lg)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 700),
         child: Container(
@@ -283,6 +286,7 @@ Agradecemos tu compromiso para mantener tu cuenta al día.
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
+                          color: OquaColors.textPrimary,
                         ),
                       ),
                       IconButton(
@@ -310,14 +314,14 @@ Agradecemos tu compromiso para mantener tu cuenta al día.
                             Container(
                               height: 220,
                               decoration: BoxDecoration(
-                                border: Border.all(color: Colors.grey.shade300),
-                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: OquaColors.surfaceBorder),
+                                borderRadius: BorderRadius.circular(OquaRadius.sm),
                               ),
                               child: _movimientosPendientes.isEmpty
                                   ? const Center(
                                       child: Text(
                                         'El socio no posee cuotas pendientes.',
-                                        style: TextStyle(color: Colors.grey),
+                                        style: TextStyle(color: OquaColors.textSecondary),
                                       ),
                                     )
                                   : ListView.builder(
@@ -337,7 +341,7 @@ Agradecemos tu compromiso para mantener tu cuenta al día.
                                             'Monto: \$${(data['monto'] as num).toStringAsFixed(0)}',
                                             style: const TextStyle(
                                               fontWeight: FontWeight.bold,
-                                              color: Colors.red,
+                                              color: OquaColors.danger,
                                             ),
                                           ),
                                           value: sel,
@@ -375,7 +379,7 @@ Agradecemos tu compromiso para mantener tu cuenta al día.
                               'Deuda Seleccionada: \$${_totalDeudaSeleccionada.toStringAsFixed(0)} ARS',
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: Colors.blueGrey,
+                                color: OquaColors.textSecondary,
                               ),
                             ),
                             const SizedBox(height: 12),
@@ -435,9 +439,9 @@ Agradecemos tu compromiso para mantener tu cuenta al día.
                             Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: Colors.teal.shade50,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: Colors.teal.shade200),
+                                color: OquaColors.mint,
+                                borderRadius: BorderRadius.circular(OquaRadius.sm),
+                                border: Border.all(color: OquaColors.aqua.withValues(alpha: 0.35)),
                               ),
                               child: Column(
                                 children: [
@@ -468,7 +472,7 @@ Agradecemos tu compromiso para mantener tu cuenta al día.
                                         style: const TextStyle(
                                           fontSize: 18,
                                           fontWeight: FontWeight.bold,
-                                          color: Colors.teal,
+                                          color: OquaColors.aqua,
                                         ),
                                       ),
                                     ],
@@ -490,20 +494,13 @@ Agradecemos tu compromiso para mantener tu cuenta al día.
                         child: const Text('Cancelar'),
                       ),
                       const SizedBox(width: 12),
-                      _procesando
-                          ? const CircularProgressIndicator()
-                          : ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF0F172A),
-                              ),
-                              onPressed: _confirmarPlanPago,
-                              icon: const Icon(Icons.handshake_rounded,
-                                  color: Colors.white),
-                              label: const Text(
-                                'Aprobar Plan de Pago',
-                                style: TextStyle(color: Colors.white),
-                              ),
-                            ),
+                      OquaButton(
+                        label: 'Aprobar Plan de Pago',
+                        icon: Icons.handshake_rounded,
+                        expand: false,
+                        loading: _procesando,
+                        onPressed: _confirmarPlanPago,
+                      ),
                     ],
                   ),
                 ],

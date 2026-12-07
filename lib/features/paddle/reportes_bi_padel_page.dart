@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/oqua_colors.dart';
 import 'cancha_padel_repository.dart';
 
 /// Reportes de BI específicos de pádel: ocupación de canchas, ingresos
@@ -150,11 +150,9 @@ class _ReportesBiPadelPageState extends State<ReportesBiPadelPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text('Reportes BI · Pádel'),
-        backgroundColor: AppColors.navy,
-        foregroundColor: Colors.white,
         actions: [
           IconButton(
             tooltip: 'Elegir período',
@@ -186,7 +184,7 @@ class _ReportesBiPadelPageState extends State<ReportesBiPadelPage> {
             return Center(
               child: Text(
                 'No se pudo calcular el reporte: ${snapshot.error}',
-                style: const TextStyle(color: AppColors.danger),
+                style: const TextStyle(color: OquaColors.danger),
               ),
             );
           }
@@ -195,24 +193,24 @@ class _ReportesBiPadelPageState extends State<ReportesBiPadelPage> {
           }
           final r = snapshot.data!;
           return SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: const EdgeInsets.all(OquaSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Período: ${_fmt(_rango.start)} — ${_fmt(_rango.end)}',
                   style: const TextStyle(
-                    color: AppColors.textSecondary,
+                    color: OquaColors.textSecondary,
                     fontSize: 12.5,
                   ),
                 ),
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: OquaSpacing.lg),
                 _buildCardOcupacion(r),
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: OquaSpacing.lg),
                 _buildCardIngresos(r),
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: OquaSpacing.lg),
                 _buildCardTurnosFijos(r),
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: OquaSpacing.lg),
                 _buildCardAlumnosPorProfesor(r),
               ],
             ),
@@ -227,18 +225,18 @@ class _ReportesBiPadelPageState extends State<ReportesBiPadelPage> {
   Widget _card({required String titulo, required IconData icono, required Widget child}) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(OquaSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.line),
+        color: OquaColors.surface,
+        borderRadius: BorderRadius.circular(OquaRadius.lg),
+        border: Border.all(color: OquaColors.surfaceBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icono, size: 16, color: AppColors.textSecondary),
+              Icon(icono, size: 16, color: OquaColors.textSecondary),
               const SizedBox(width: 6),
               Text(
                 titulo.toUpperCase(),
@@ -246,12 +244,12 @@ class _ReportesBiPadelPageState extends State<ReportesBiPadelPage> {
                   fontWeight: FontWeight.w700,
                   fontSize: 11.5,
                   letterSpacing: 0.4,
-                  color: AppColors.textSecondary,
+                  color: OquaColors.textSecondary,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
+          const SizedBox(height: OquaSpacing.sm),
           child,
         ],
       ),
@@ -272,9 +270,9 @@ class _ReportesBiPadelPageState extends State<ReportesBiPadelPage> {
           Text(
             '${r.horasOcupadas} hora/s reservadas en ${r.numCanchas} cancha/s activa/s '
             'sobre ${r.cantidadDias} día/s.',
-            style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+            style: const TextStyle(color: OquaColors.textSecondary, fontSize: 12.5),
           ),
-          const Divider(height: AppSpacing.lg),
+          const Divider(height: OquaSpacing.lg),
           ...r.horasPorCancha.entries.map(
             (e) => Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
@@ -288,7 +286,7 @@ class _ReportesBiPadelPageState extends State<ReportesBiPadelPage> {
             ),
           ),
           if (r.horasPorCancha.isEmpty)
-            const Text('Sin reservas en este período.', style: TextStyle(color: AppColors.textSecondary)),
+            const Text('Sin reservas en este período.', style: TextStyle(color: OquaColors.textSecondary)),
         ],
       ),
     );
@@ -322,15 +320,15 @@ class _ReportesBiPadelPageState extends State<ReportesBiPadelPage> {
             '\$${total.toStringAsFixed(0)}',
             style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          _filaMonto('Alquiler de cancha', r.ingresosAlquiler, AppColors.teal),
-          _filaMonto('Pro-Shop (paletas/pelotas)', r.ingresosProShop, AppColors.info),
-          _filaMonto('Clases de pádel', r.ingresosClases, AppColors.tealDark),
+          const SizedBox(height: OquaSpacing.sm),
+          _filaMonto('Alquiler de cancha', r.ingresosAlquiler, OquaColors.aqua),
+          _filaMonto('Pro-Shop (paletas/pelotas)', r.ingresosProShop, OquaColors.info),
+          _filaMonto('Clases de pádel', r.ingresosClases, OquaColors.deepTeal),
           const SizedBox(height: 4),
           const Text(
             'El alquiler de cancha sólo cuenta reservas que no son clases '
             '(las clases se cobran por alumno, no por la cancha en sí).',
-            style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 11, color: OquaColors.textSecondary),
           ),
         ],
       ),
@@ -351,7 +349,7 @@ class _ReportesBiPadelPageState extends State<ReportesBiPadelPage> {
                   '${r.turnosFijosCancha}',
                   style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
                 ),
-                const Text('De cancha (abonos)', style: TextStyle(color: AppColors.textSecondary)),
+                const Text('De cancha (abonos)', style: TextStyle(color: OquaColors.textSecondary)),
               ],
             ),
           ),
@@ -363,7 +361,7 @@ class _ReportesBiPadelPageState extends State<ReportesBiPadelPage> {
                   '${r.turnosFijosClase}',
                   style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
                 ),
-                const Text('Clases recurrentes', style: TextStyle(color: AppColors.textSecondary)),
+                const Text('Clases recurrentes', style: TextStyle(color: OquaColors.textSecondary)),
               ],
             ),
           ),
@@ -377,7 +375,7 @@ class _ReportesBiPadelPageState extends State<ReportesBiPadelPage> {
       titulo: 'Alumnos por profesor (clases del período)',
       icono: Icons.school_rounded,
       child: r.porProfesor.isEmpty
-          ? const Text('Sin clases en este período.', style: TextStyle(color: AppColors.textSecondary))
+          ? const Text('Sin clases en este período.', style: TextStyle(color: OquaColors.textSecondary))
           : Column(
               children: r.porProfesor.map((p) {
                 return Padding(

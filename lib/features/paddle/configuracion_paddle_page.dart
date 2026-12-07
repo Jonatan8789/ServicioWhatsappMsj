@@ -3,6 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'cancha_padel_model.dart';
 import 'cancha_padel_repository.dart';
 import 'paddle_ids.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 const List<String> _tiposSuperficie = ['Cristal', 'Muro', 'Panorámica'];
 
@@ -224,7 +226,7 @@ class _ConfiguracionPaddlePageState extends State<ConfiguracionPaddlePage> {
   Future<void> _eliminarCancha(_FilaCanchaPadel fila) async {
     final confirmar = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => OquaDialog(
         title: const Text('¿Eliminar cancha?'),
         content: Text(
           'Se va a eliminar "${fila.nombre}" de la configuración. Esto no '
@@ -261,12 +263,12 @@ class _ConfiguracionPaddlePageState extends State<ConfiguracionPaddlePage> {
   Widget build(BuildContext context) {
     if (_cargandoDatos) {
       return const Scaffold(
-        body: Center(child: CircularProgressIndicator(color: Colors.indigo)),
+        body: Center(child: CircularProgressIndicator(color: OquaColors.aqua)),
       );
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(40.0),
         child: Form(
@@ -279,14 +281,14 @@ class _ConfiguracionPaddlePageState extends State<ConfiguracionPaddlePage> {
                 style: TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.w900,
-                  color: Color(0xFF0F172A),
+                  color: OquaColors.textPrimary,
                 ),
               ),
               const Text(
                 'Precios de referencia del complejo y precio/horario propios '
                 'por cancha (si una cancha no tiene su propio valor cargado, '
                 'usa el de referencia).',
-                style: TextStyle(color: Colors.grey),
+                style: TextStyle(color: OquaColors.textSecondary),
               ),
               const SizedBox(height: 32),
 
@@ -295,13 +297,8 @@ class _ConfiguracionPaddlePageState extends State<ConfiguracionPaddlePage> {
                 children: [
                   // BLOQUE Izquierdo: Ajustes globales de referencia.
                   Expanded(
-                    child: Container(
+                    child: OquaCard(
                       padding: const EdgeInsets.all(32),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -310,6 +307,7 @@ class _ConfiguracionPaddlePageState extends State<ConfiguracionPaddlePage> {
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
+                              color: OquaColors.textPrimary,
                             ),
                           ),
                           const SizedBox(height: 24),
@@ -431,7 +429,7 @@ class _ConfiguracionPaddlePageState extends State<ConfiguracionPaddlePage> {
                             'El precio de alquiler de paletas/pelotas ahora se '
                             'carga como producto de Pro-Shop en Inventario '
                             '(tipo "Pro-Shop"), con stock real.',
-                            style: TextStyle(color: Colors.grey, fontSize: 12),
+                            style: TextStyle(color: OquaColors.textSecondary, fontSize: 12),
                           ),
                         ],
                       ),
@@ -442,13 +440,8 @@ class _ConfiguracionPaddlePageState extends State<ConfiguracionPaddlePage> {
                   // BLOQUE Derecho: ABM de canchas (canchas_padel).
                   Expanded(
                     flex: 2,
-                    child: Container(
+                    child: OquaCard(
                       padding: const EdgeInsets.all(32),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -460,6 +453,7 @@ class _ConfiguracionPaddlePageState extends State<ConfiguracionPaddlePage> {
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
+                                  color: OquaColors.textPrimary,
                                 ),
                               ),
                               if (_filas.isEmpty)
@@ -486,7 +480,7 @@ class _ConfiguracionPaddlePageState extends State<ConfiguracionPaddlePage> {
                             'Dejá el precio/horario de una cancha en blanco '
                             'para que use el valor de referencia de la '
                             'izquierda.',
-                            style: TextStyle(color: Colors.grey, fontSize: 13),
+                            style: TextStyle(color: OquaColors.textSecondary, fontSize: 13),
                           ),
                           const SizedBox(height: 16),
                           if (_filas.isEmpty)
@@ -497,16 +491,18 @@ class _ConfiguracionPaddlePageState extends State<ConfiguracionPaddlePage> {
                                 '"Migrar canchas antiguas" si ya tenías '
                                 'canchas configuradas, o agregá una nueva '
                                 'abajo.',
-                                style: TextStyle(color: Colors.grey),
+                                style: TextStyle(color: OquaColors.textSecondary),
                               ),
                             )
                           else
                             ..._filas.map(_buildFilaCancha),
                           const SizedBox(height: 12),
-                          OutlinedButton.icon(
+                          OquaButton(
+                            label: 'Agregar cancha',
+                            icon: Icons.add,
+                            outlined: true,
+                            expand: false,
                             onPressed: _agregarCancha,
-                            icon: const Icon(Icons.add),
-                            label: const Text('Agregar cancha'),
                           ),
                         ],
                       ),
@@ -517,31 +513,12 @@ class _ConfiguracionPaddlePageState extends State<ConfiguracionPaddlePage> {
               const SizedBox(height: 32),
 
               SizedBox(
-                height: 52,
                 width: 400,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0F172A),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  onPressed: _guardando ? null : _guardarTodo,
-                  icon: _guardando
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Icon(Icons.save_rounded, size: 18),
-                  label: const Text(
-                    'Guardar Configuración Comercial y Canchas',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                  ),
+                child: OquaButton(
+                  label: 'Guardar Configuración Comercial y Canchas',
+                  icon: Icons.save_rounded,
+                  loading: _guardando,
+                  onPressed: _guardarTodo,
                 ),
               ),
             ],
@@ -557,9 +534,9 @@ class _ConfiguracionPaddlePageState extends State<ConfiguracionPaddlePage> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        color: OquaColors.background,
+        borderRadius: BorderRadius.circular(OquaRadius.md),
+        border: Border.all(color: OquaColors.surfaceBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -596,7 +573,7 @@ class _ConfiguracionPaddlePageState extends State<ConfiguracionPaddlePage> {
               ),
               IconButton(
                 tooltip: 'Eliminar cancha',
-                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                icon: const Icon(Icons.delete_outline, color: OquaColors.danger),
                 onPressed: () => _eliminarCancha(fila),
               ),
             ],

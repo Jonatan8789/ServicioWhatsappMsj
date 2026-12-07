@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import '../profesores/profesor_model.dart';
 import '../asistencias/asistencia_model.dart';
 import '../../services/registro_horas_profesores_service.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class ReporteHorasProfesoresPage extends StatefulWidget {
   const ReporteHorasProfesoresPage({super.key});
@@ -119,7 +121,7 @@ class _ReporteHorasProfesoresPageState
           content: Text(
             '✅ Liquidación histórica procesada: $procesadas sesiones del período (las ya generadas se omiten).',
           ),
-          backgroundColor: Colors.teal,
+          backgroundColor: OquaColors.aqua,
         ),
       );
     }
@@ -136,10 +138,10 @@ class _ReporteHorasProfesoresPageState
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
+        builder: (ctx, setModalState) => OquaDialog(
           title: const Row(
             children: [
-              Icon(Icons.edit_calendar_rounded, color: Colors.indigo),
+              Icon(Icons.edit_calendar_rounded, color: OquaColors.petrol),
               SizedBox(width: 8),
               Text('Ajuste Manual de Horas'),
             ],
@@ -218,7 +220,6 @@ class _ReporteHorasProfesoresPageState
               child: const Text('Cancelar'),
             ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0F172A)),
               onPressed: profeSelId == null
                   ? null
                   : () async {
@@ -293,7 +294,7 @@ class _ReporteHorasProfesoresPageState
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text('✅ Asistencia cargada manualmente.'),
-                          backgroundColor: Colors.green,
+                          backgroundColor: OquaColors.success,
                         ),
                       );
                       if (ctx.mounted) Navigator.pop(ctx);
@@ -314,7 +315,7 @@ class _ReporteHorasProfesoresPageState
         DateTime(_fechaHasta.year, _fechaHasta.month, _fechaHasta.day, 23, 59, 59);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       body: Padding(
         padding: const EdgeInsets.all(40.0),
         child: Column(
@@ -332,29 +333,23 @@ class _ReporteHorasProfesoresPageState
                       style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF0F172A),
+                        color: OquaColors.textPrimary,
                       ),
                     ),
                     Text(
                       'Consolidado de asistencia y horas calculadas por docente.',
-                      style: TextStyle(color: Colors.grey.shade600),
+                      style: TextStyle(color: OquaColors.textSecondary),
                     ),
                   ],
                 ),
                 Row(
                   children: [
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.teal.shade800,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 16),
-                      ),
+                    OquaButton(
+                      label: 'Generar Liquidación del Período',
+                      icon: Icons.receipt_long_rounded,
+                      outlined: true,
+                      expand: false,
                       onPressed: _generarLiquidacionHistorica,
-                      icon: const Icon(Icons.receipt_long_rounded),
-                      label: const Text(
-                        'Generar Liquidación del Período',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
                     ),
                     const SizedBox(width: 12),
                     StreamBuilder<QuerySnapshot>(
@@ -368,18 +363,11 @@ class _ReporteHorasProfesoresPageState
                               .toList();
                         }
 
-                        return ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF0F172A),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 20, vertical: 16),
-                          ),
+                        return OquaButton(
+                          label: 'Ajustar Fichada Manual',
+                          icon: Icons.access_time_rounded,
+                          expand: false,
                           onPressed: () => _mostrarDialogoAjusteManual(listaProfes),
-                          icon: const Icon(Icons.access_time_rounded, color: Colors.white),
-                          label: const Text(
-                            'Ajustar Fichada Manual',
-                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                          ),
                         );
                       },
                     ),
@@ -390,17 +378,12 @@ class _ReporteHorasProfesoresPageState
             const SizedBox(height: 24),
 
             // BARRA DE FILTROS TEMPORALES
-            Container(
+            OquaCard(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
               child: Row(
                 children: [
                   const Text('Rango Rápido: ',
-                      style: TextStyle(fontWeight: FontWeight.bold)),
+                      style: TextStyle(fontWeight: FontWeight.bold, color: OquaColors.textPrimary)),
                   const SizedBox(width: 8),
                   Wrap(
                     spacing: 8,
@@ -409,17 +392,17 @@ class _ReporteHorasProfesoresPageState
                       return ChoiceChip(
                         label: Text(opcion),
                         selected: sel,
-                        selectedColor: Colors.teal.shade100,
+                        selectedColor: OquaColors.mint,
                         onSelected: (_) => _actualizarRangoFechas(opcion),
                       );
                     }).toList(),
                   ),
                   const Spacer(),
-                  const Icon(Icons.date_range, color: Colors.teal),
+                  const Icon(Icons.date_range, color: OquaColors.aqua),
                   const SizedBox(width: 8),
                   Text(
                     '${DateFormat('dd/MM/yyyy').format(_fechaDesde)} al ${DateFormat('dd/MM/yyyy').format(_fechaHasta)}',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: OquaColors.textPrimary),
                   ),
                 ],
               ),
@@ -445,7 +428,7 @@ class _ReporteHorasProfesoresPageState
                     return const Center(
                       child: Text(
                         'No hay marcas de fichaje registradas en el período seleccionado.',
-                        style: TextStyle(color: Colors.grey),
+                        style: TextStyle(color: OquaColors.textSecondary),
                       ),
                     );
                   }
@@ -509,8 +492,8 @@ class _ReporteHorasProfesoresPageState
                                         : '⚠️ SIN SALIDA',
                                     style: TextStyle(
                                       color: salidaCorrespondiente != null
-                                          ? Colors.black87
-                                          : Colors.red,
+                                          ? OquaColors.textPrimary
+                                          : OquaColors.danger,
                                       fontWeight: salidaCorrespondiente == null
                                           ? FontWeight.bold
                                           : FontWeight.normal,
@@ -520,7 +503,7 @@ class _ReporteHorasProfesoresPageState
                                     '${hs.toStringAsFixed(2)} hs',
                                     style: const TextStyle(
                                       fontWeight: FontWeight.bold,
-                                      color: Colors.teal,
+                                      color: OquaColors.aqua,
                                     ),
                                   ),
                                 ],
@@ -534,29 +517,31 @@ class _ReporteHorasProfesoresPageState
                         margin: const EdgeInsets.only(bottom: 16),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
-                          side: const BorderSide(color: Color(0xFFE2E8F0)),
+                          side: BorderSide(color: OquaColors.surfaceBorder),
                         ),
                         child: ExpansionTile(
                           leading: CircleAvatar(
-                            backgroundColor: Colors.teal.shade50,
-                            child: const Icon(Icons.badge, color: Colors.teal),
+                            backgroundColor: OquaColors.aqua.withValues(alpha: 0.12),
+                            child: const Icon(Icons.badge, color: OquaColors.aqua),
                           ),
                           title: Text(
                             nombreProfe,
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 16,
+                              color: OquaColors.textPrimary,
                             ),
                           ),
                           subtitle: Text(
                             'Entradas registradas: ${fichadas.where((f) => f.tipo == 'Entrada').length}',
+                            style: const TextStyle(color: OquaColors.textSecondary),
                           ),
                           trailing: Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16, vertical: 8),
                             decoration: BoxDecoration(
-                              color: Colors.teal.shade700,
-                              borderRadius: BorderRadius.circular(20),
+                              color: OquaColors.petrol,
+                              borderRadius: BorderRadius.circular(OquaRadius.pill),
                             ),
                             child: Text(
                               'TOTAL: ${totalHorasProfe.toStringAsFixed(2)} HS',

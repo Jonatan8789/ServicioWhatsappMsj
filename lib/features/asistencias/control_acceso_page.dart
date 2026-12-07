@@ -5,9 +5,26 @@ import 'package:intl/intl.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../services/fichaje_profesor_service.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 import '../socios/socio_model.dart';
+import '../socios/deporte_slug.dart';
 import '../../shared/connectivity_banner.dart';
+
+/// Resultado de resolver el crédito mensual de UN deporte para un socio.
+class _ResultadoCredito {
+  final int limite;
+  final int usadas;
+  final int restantes;
+  final bool tieneCredito;
+
+  const _ResultadoCredito({
+    required this.limite,
+    required this.usadas,
+    required this.restantes,
+    required this.tieneCredito,
+  });
+}
 
 class ControlAccesoPage extends StatefulWidget {
   final String rolUsuario;
@@ -58,6 +75,13 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
   int _clasesUsadasMes = 0;
   int _creditosRestantes = 999;
   bool _tieneCreditoDisponible = true;
+
+  // 🏅 MULTI-DEPORTE: cada deporte activo del socio tiene su propio contador
+  // de clases mensual. Si el socio tiene más de uno, el operador tiene que
+  // elegir a cuál corresponde el ingreso antes de poder confirmarlo.
+  List<String> _deportesActivosParaElegir = [];
+  bool _esperandoSeleccionDeporte = false;
+  String? _deporteParaCredito;
 
   @override
   void initState() {
@@ -266,76 +290,73 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
         apto = vencimientoVigente(vencApto, hoy);
       }
 
-      final String frecuenciaRaw = (data['frecuencia'] ?? 'Pase Libre')
-          .toString()
-          .toLowerCase();
-      int limite = 999;
+      // 🏅 MULTI-DEPORTE: cada asignación activa tiene su propia frecuencia
+      // y su propio contador mensual de clases. Con 0 ó 1 deporte activo se
+      // resuelve automáticamente (mismo comportamiento de siempre); con 2+
+      // hace falta que el operador elija a cuál corresponde este ingreso
+      // antes de poder calcular el crédito y habilitar el acceso.
+      final List<Map<String, dynamic>> asignacionesActivas =
+          (data['asignacionesDeportivas'] as List<dynamic>? ?? [])
+              .map((a) => Map<String, dynamic>.from(a as Map))
+              .where((a) => a['activo'] == true)
+              .toList();
+      final List<String> deportesActivos = asignacionesActivas
+          .map((a) => a['deporte']?.toString() ?? '')
+          .where((s) => s.isNotEmpty)
+          .toSet()
+          .toList();
 
-      if (frecuenciaRaw.contains('1') || frecuenciaRaw.contains('una')) {
-        limite = 4;
-      } else if (frecuenciaRaw.contains('2') ||
-          frecuenciaRaw.contains('dos')) {
-        limite = 8;
-      } else if (frecuenciaRaw.contains('3') ||
-          frecuenciaRaw.contains('tres')) {
-        limite = 12;
-      } else if (frecuenciaRaw.contains('4') ||
-          frecuenciaRaw.contains('cuatro')) {
-        limite = 16;
-      } else if (frecuenciaRaw.contains('libre')) {
-        limite = 999;
-      }
+      if (deportesActivos.length <= 1) {
+        final String? deporte = deportesActivos.isNotEmpty
+            ? deportesActivos.first
+            : null;
+        final String frecuencia = deporte != null
+            ? (asignacionesActivas
+                      .firstWhere((a) => a['deporte'] == deporte)['frecuencia']
+                      ?.toString() ??
+                  'Pase Libre')
+            : (data['frecuencia']?.toString() ?? 'Pase Libre');
 
-      final docCreditoRef = _firestore
-          .collection('socios')
-          .doc(socioId)
-          .collection('creditos_mensuales')
-          .doc(periodoActualStr);
+        final resultado = await _calcularCredito(
+          socioId: socioId,
+          periodoActualStr: periodoActualStr,
+          deporte: deporte,
+          frecuencia: frecuencia,
+        );
 
-      final docCredito = await docCreditoRef.get();
-      int usadas = 0;
-
-      if (!docCredito.exists) {
-        await docCreditoRef.set({
-          'periodo': periodoActualStr,
-          'clasesUsadas': 0,
-          'limiteClases': limite,
-          'fechaInicio': DateTime.now(),
+        setState(() {
+          _socioIdEncontrado = socioId;
+          _socioEncontrado = data;
+          _saldoCuentaCorriente = saldo;
+          _cuotaAlDia = cuota;
+          _matriculaAlDia = matricula;
+          _aptoMedicoVigente = apto;
+          _frecuenciaPase = frecuencia;
+          _deporteParaCredito = deporte;
+          _deportesActivosParaElegir = [];
+          _esperandoSeleccionDeporte = false;
+          _limiteClasesMes = resultado.limite;
+          _clasesUsadasMes = resultado.usadas;
+          _creditosRestantes = resultado.restantes;
+          _tieneCreditoDisponible = resultado.tieneCredito;
+          _estadoHabilitado = cuota && apto && resultado.tieneCredito;
+          _mostrarBusquedaNombre = false;
         });
       } else {
-        final creditoData = docCredito.data();
-        usadas = (creditoData?['clasesUsadas'] as num?)?.toInt() ?? 0;
-        // 🚨 Respeta clases extra acreditadas manualmente ("Acreditar Clases
-        // Extra" en la ficha del socio): ese diálogo incrementa
-        // 'limiteClases' sobre este mismo documento, pero antes de este fix
-        // nunca se leía de vuelta, así que el crédito no tenía ningún efecto
-        // en el acceso.
-        final int? limiteAlmacenado = (creditoData?['limiteClases'] as num?)
-            ?.toInt();
-        if (limiteAlmacenado != null && limite != 999) {
-          limite = limiteAlmacenado;
-        }
+        setState(() {
+          _socioIdEncontrado = socioId;
+          _socioEncontrado = data;
+          _saldoCuentaCorriente = saldo;
+          _cuotaAlDia = cuota;
+          _matriculaAlDia = matricula;
+          _aptoMedicoVigente = apto;
+          _deportesActivosParaElegir = deportesActivos;
+          _esperandoSeleccionDeporte = true;
+          _deporteParaCredito = null;
+          _estadoHabilitado = false;
+          _mostrarBusquedaNombre = false;
+        });
       }
-
-      int restantes = limite == 999 ? 999 : (limite - usadas);
-      bool tieneCredito = limite == 999 || restantes > 0;
-      bool accesoPermitido = cuota && apto && tieneCredito;
-
-      setState(() {
-        _socioIdEncontrado = socioId;
-        _socioEncontrado = data;
-        _saldoCuentaCorriente = saldo;
-        _cuotaAlDia = cuota;
-        _matriculaAlDia = matricula;
-        _aptoMedicoVigente = apto;
-        _frecuenciaPase = data['frecuencia'] ?? 'Pase Libre';
-        _limiteClasesMes = limite;
-        _clasesUsadasMes = usadas;
-        _creditosRestantes = restantes;
-        _tieneCreditoDisponible = tieneCredito;
-        _estadoHabilitado = accesoPermitido;
-        _mostrarBusquedaNombre = false;
-      });
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -345,6 +366,120 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
     } finally {
       if (mounted) setState(() => _buscando = false);
     }
+  }
+
+  // 🏅 Resuelve el contador de créditos mensuales de UN deporte puntual,
+  // keyeado por '{periodo}_{deporteSlug}' (en vez de un único doc por
+  // socio) para que cada deporte activo lleve su propio límite/consumo
+  // independiente. `deporte == null` (socio sin ningún deporte activo) usa
+  // el slug vacío, igual de válido como clave estable para el "pase libre".
+  Future<_ResultadoCredito> _calcularCredito({
+    required String socioId,
+    required String periodoActualStr,
+    required String? deporte,
+    required String frecuencia,
+  }) async {
+    final String frecuenciaRaw = frecuencia.toLowerCase();
+    int limite = 999;
+
+    if (frecuenciaRaw.contains('1') || frecuenciaRaw.contains('una')) {
+      limite = 4;
+    } else if (frecuenciaRaw.contains('2') || frecuenciaRaw.contains('dos')) {
+      limite = 8;
+    } else if (frecuenciaRaw.contains('3') || frecuenciaRaw.contains('tres')) {
+      limite = 12;
+    } else if (frecuenciaRaw.contains('4') ||
+        frecuenciaRaw.contains('cuatro')) {
+      limite = 16;
+    } else if (frecuenciaRaw.contains('libre')) {
+      limite = 999;
+    }
+
+    final docCreditoRef = _firestore
+        .collection('socios')
+        .doc(socioId)
+        .collection('creditos_mensuales')
+        .doc('${periodoActualStr}_${deporteSlug(deporte ?? '')}');
+
+    final docCredito = await docCreditoRef.get();
+    int usadas = 0;
+
+    if (!docCredito.exists) {
+      await docCreditoRef.set({
+        'periodo': periodoActualStr,
+        'deporte': deporte ?? '',
+        'clasesUsadas': 0,
+        'limiteClases': limite,
+        'fechaInicio': DateTime.now(),
+      });
+    } else {
+      final creditoData = docCredito.data();
+      usadas = (creditoData?['clasesUsadas'] as num?)?.toInt() ?? 0;
+      // 🚨 Respeta clases extra acreditadas manualmente ("Acreditar Clases
+      // Extra" en la ficha del socio): ese diálogo incrementa
+      // 'limiteClases' sobre este mismo documento, pero antes de este fix
+      // nunca se leía de vuelta, así que el crédito no tenía ningún efecto
+      // en el acceso.
+      final int? limiteAlmacenado = (creditoData?['limiteClases'] as num?)
+          ?.toInt();
+      if (limiteAlmacenado != null && limite != 999) {
+        limite = limiteAlmacenado;
+      }
+    }
+
+    final int restantes = limite == 999 ? 999 : (limite - usadas);
+    final bool tieneCredito = limite == 999 || restantes > 0;
+    return _ResultadoCredito(
+      limite: limite,
+      usadas: usadas,
+      restantes: restantes,
+      tieneCredito: tieneCredito,
+    );
+  }
+
+  // 🏅 El operador eligió a cuál de los deportes activos del socio
+  // corresponde este ingreso (sólo se pregunta cuando tiene 2 o más).
+  Future<void> _elegirDeporteParaIngreso(String deporte) async {
+    if (_socioEncontrado == null || _socioIdEncontrado == null) return;
+    setState(() => _buscando = true);
+
+    final List<Map<String, dynamic>> asignacionesActivas =
+        (_socioEncontrado!['asignacionesDeportivas'] as List<dynamic>? ?? [])
+            .map((a) => Map<String, dynamic>.from(a as Map))
+            .where((a) => a['activo'] == true)
+            .toList();
+    final Map<String, dynamic> asignacionElegida = asignacionesActivas
+        .firstWhere(
+          (a) => a['deporte'] == deporte,
+          orElse: () => {'frecuencia': 'Pase Libre'},
+        );
+    final String frecuencia =
+        asignacionElegida['frecuencia']?.toString() ?? 'Pase Libre';
+
+    final hoy = DateTime.now();
+    final periodoActualStr =
+        "${hoy.year}-${hoy.month.toString().padLeft(2, '0')}";
+
+    final resultado = await _calcularCredito(
+      socioId: _socioIdEncontrado!,
+      periodoActualStr: periodoActualStr,
+      deporte: deporte,
+      frecuencia: frecuencia,
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _frecuenciaPase = frecuencia;
+      _deporteParaCredito = deporte;
+      _esperandoSeleccionDeporte = false;
+      _limiteClasesMes = resultado.limite;
+      _clasesUsadasMes = resultado.usadas;
+      _creditosRestantes = resultado.restantes;
+      _tieneCreditoDisponible = resultado.tieneCredito;
+      _estadoHabilitado =
+          _cuotaAlDia && _aptoMedicoVigente && resultado.tieneCredito;
+      _buscando = false;
+    });
   }
 
   // 📷 ESCANEO DE CARNET QR — el QR codifica el mismo DNI que usa el resto
@@ -409,7 +544,7 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
             ),
             title: const Row(
               children: [
-                Icon(Icons.fingerprint_rounded, color: Colors.indigo, size: 28),
+                Icon(Icons.fingerprint_rounded, color: OquaColors.petrol, size: 28),
                 SizedBox(width: 10),
                 Text('Vincular Nueva Huella Digital'),
               ],
@@ -422,7 +557,7 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
                 children: [
                   const Text(
                     'Seleccioná el tipo de usuario e ingresá su DNI para asociar la huella:',
-                    style: TextStyle(color: Colors.blueGrey, fontSize: 13),
+                    style: TextStyle(color: OquaColors.textSecondary, fontSize: 13),
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
@@ -492,9 +627,9 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Colors.teal.shade50,
+                        color: OquaColors.mint,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.teal),
+                        border: Border.all(color: OquaColors.aqua),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -549,7 +684,7 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
               ),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0F172A),
+                  backgroundColor: OquaColors.petrol,
                   foregroundColor: Colors.white,
                 ),
                 onPressed: entidadIdEncontrada == null
@@ -616,10 +751,10 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
+        builder: (context, setDialogState) => OquaDialog(
           title: const Row(
             children: [
-              Icon(Icons.restart_alt_rounded, color: Colors.red, size: 28),
+              Icon(Icons.restart_alt_rounded, color: OquaColors.danger, size: 28),
               SizedBox(width: 8),
               Text('Resetear Huellas Digitales'),
             ],
@@ -659,7 +794,7 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red.shade800,
+                backgroundColor: OquaColors.danger,
                 foregroundColor: Colors.white,
               ),
               onPressed: () async {
@@ -746,6 +881,17 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
     required String motivoExcepcion,
   }) async {
     if (_socioEncontrado == null) return;
+    if (_esperandoSeleccionDeporte) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Elegí primero a qué deporte corresponde este ingreso.',
+          ),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
 
     final DateTime ahora = DateTime.now();
     final String hoyStr =
@@ -772,10 +918,10 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
       final bool continuar =
           await showDialog<bool>(
             context: context,
-            builder: (ctx) => AlertDialog(
+            builder: (ctx) => OquaDialog(
               title: const Row(
                 children: [
-                  Icon(Icons.warning_amber_rounded, color: Colors.orange),
+                  Icon(Icons.warning_amber_rounded, color: OquaColors.warning),
                   SizedBox(width: 10),
                   Text('Ingreso duplicado'),
                 ],
@@ -792,7 +938,7 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.orange.shade800,
+                    backgroundColor: OquaColors.warning,
                   ),
                   onPressed: () => Navigator.pop(ctx, true),
                   child: const Text(
@@ -812,7 +958,7 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
           .collection('socios')
           .doc(_socioIdEncontrado!)
           .collection('creditos_mensuales')
-          .doc(periodoClave);
+          .doc('${periodoClave}_${deporteSlug(_deporteParaCredito ?? '')}');
 
       await docCreditoRef.update({'clasesUsadas': FieldValue.increment(1)});
     }
@@ -824,6 +970,7 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
               .trim(),
       'dniSocio': _socioEncontrado!['dni'] ?? 'S/D',
       'tipoEntidad': 'Socio',
+      'deporte': _deporteParaCredito ?? '',
       'fechaHora': Timestamp.fromDate(ahora),
       'fechaStr': hoyStr,
       'modo': modo,
@@ -853,7 +1000,7 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
 
     showDialog(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
+      builder: (dialogCtx) => OquaDialog(
         title: const Text('Autorización de Excepción Manual'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -881,7 +1028,7 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange.shade800,
+              backgroundColor: OquaColors.warning,
               foregroundColor: Colors.white,
             ),
             onPressed: () {
@@ -902,7 +1049,7 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text('Control de Acceso & Recepción Híbrida'),
         actions: [
@@ -994,9 +1141,9 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.line),
+        color: OquaColors.surface,
+        borderRadius: BorderRadius.circular(OquaRadius.lg),
+        border: Border.all(color: OquaColors.surfaceBorder),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
@@ -1010,13 +1157,13 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.teal.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(AppRadius.md),
+              color: OquaColors.aqua.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(OquaRadius.md),
             ),
             child: const Icon(
               Icons.fingerprint_rounded,
               size: 30,
-              color: AppColors.teal,
+              color: OquaColors.aqua,
             ),
           ),
           const SizedBox(width: 16),
@@ -1029,7 +1176,7 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
                 hintText: 'Escaneá huella, QR o DNI…',
                 hintStyle: TextStyle(
                   fontWeight: FontWeight.w400,
-                  color: AppColors.textMuted,
+                  color: OquaColors.textMuted,
                 ),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
@@ -1088,21 +1235,21 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
   Widget _buildBuscadorPorNombre() {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.line),
+        color: OquaColors.surface,
+        borderRadius: BorderRadius.circular(OquaRadius.lg),
+        border: Border.all(color: OquaColors.surfaceBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InkWell(
-            borderRadius: BorderRadius.circular(AppRadius.lg),
+            borderRadius: BorderRadius.circular(OquaRadius.lg),
             onTap: () => setState(() => _mostrarBusquedaNombre = !_mostrarBusquedaNombre),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(
                 children: [
-                  const Icon(Icons.person_search_rounded, color: AppColors.textMuted, size: 20),
+                  const Icon(Icons.person_search_rounded, color: OquaColors.textMuted, size: 20),
                   const SizedBox(width: 10),
                   const Expanded(
                     child: Text(
@@ -1112,7 +1259,7 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
                   ),
                   Icon(
                     _mostrarBusquedaNombre ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-                    color: AppColors.textMuted,
+                    color: OquaColors.textMuted,
                   ),
                 ],
               ),
@@ -1162,7 +1309,7 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
     if (resultados.isEmpty) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 8),
-        child: Text('Sin coincidencias.', style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
+        child: Text('Sin coincidencias.', style: TextStyle(color: OquaColors.textMuted, fontSize: 13)),
       );
     }
 
@@ -1178,7 +1325,7 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
           final String dni = (data['dni'] ?? '').toString();
           return ListTile(
             dense: true,
-            leading: const Icon(Icons.person_rounded, color: AppColors.teal),
+            leading: const Icon(Icons.person_rounded, color: OquaColors.aqua),
             title: Text(data['nombre'] ?? 'Socio sin nombre'),
             subtitle: Text(dni.isEmpty ? 'Sin DNI cargado' : 'DNI: $dni'),
             onTap: () {
@@ -1195,9 +1342,9 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.line),
+        color: OquaColors.surface,
+        borderRadius: BorderRadius.circular(OquaRadius.lg),
+        border: Border.all(color: OquaColors.surfaceBorder),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1205,13 +1352,13 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
           Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: AppColors.surfaceMuted,
+              color: OquaColors.surfaceMuted,
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.badge_outlined,
               size: 56,
-              color: AppColors.teal,
+              color: OquaColors.aqua,
             ),
           ),
           const SizedBox(height: 20),
@@ -1219,14 +1366,14 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
             'Esperando lectura de credencial o huella…',
             style: TextStyle(
               fontSize: 17,
-              color: AppColors.textPrimary,
+              color: OquaColors.textPrimary,
               fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 6),
           const Text(
             'Lector unificado: valida socios, tutores y fichaje de profesores.',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+            style: TextStyle(color: OquaColors.textSecondary, fontSize: 13),
           ),
         ],
       ),
@@ -1241,8 +1388,8 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
     final String fotoUrl = _socioEncontrado!['fotoUrl'] ?? '';
 
     Color colorEstado = _estadoHabilitado
-        ? AppColors.success
-        : AppColors.danger;
+        ? OquaColors.success
+        : OquaColors.danger;
     String textoEstado = _estadoHabilitado
         ? 'ACCESO HABILITADO'
         : 'ACCESO DENEGADO';
@@ -1258,8 +1405,8 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
+        color: OquaColors.surface,
+        borderRadius: BorderRadius.circular(OquaRadius.lg),
         border: Border.all(color: colorEstado, width: 2),
       ),
       child: Column(
@@ -1269,7 +1416,7 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
             padding: const EdgeInsets.symmetric(vertical: 12),
             decoration: BoxDecoration(
               color: colorEstado.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
+              borderRadius: BorderRadius.circular(OquaRadius.sm),
             ),
             child: Text(
               textoEstado,
@@ -1299,7 +1446,7 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
                           imageUrl: fotoUrl,
                           fit: BoxFit.cover,
                           placeholder: (context, url) => Container(
-                            color: AppColors.surfaceMuted,
+                            color: OquaColors.surfaceMuted,
                             child: const Center(
                               child: SizedBox(
                                 width: 22,
@@ -1311,7 +1458,7 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
                             ),
                           ),
                           errorWidget: (context, url, error) => Container(
-                            color: Colors.teal.shade200,
+                            color: OquaColors.aqua,
                             child: const Icon(
                               Icons.person,
                               size: 45,
@@ -1320,7 +1467,7 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
                           ),
                         )
                       : Container(
-                          color: Colors.teal.shade200,
+                          color: OquaColors.aqua,
                           child: const Icon(
                             Icons.person,
                             size: 45,
@@ -1343,13 +1490,15 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
                     ),
                     Text(
                       'DNI: $dni',
-                      style: const TextStyle(color: Colors.grey, fontSize: 15),
+                      style: const TextStyle(color: OquaColors.textSecondary, fontSize: 15),
                     ),
                     Text(
-                      'Programa: ${_socioEncontrado!['deporte'] ?? 'General'} ($_frecuenciaPase)',
+                      _esperandoSeleccionDeporte
+                          ? 'Elegí el deporte para continuar'
+                          : 'Programa: ${_deporteParaCredito ?? _socioEncontrado!['deporte'] ?? 'General'} ($_frecuenciaPase)',
                       style: const TextStyle(
                         fontWeight: FontWeight.w600,
-                        color: Colors.teal,
+                        color: OquaColors.aqua,
                       ),
                     ),
                   ],
@@ -1359,95 +1508,124 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
           ),
           const Divider(height: 28),
 
-          Row(
-            children: [
-              _buildItemRegla('Estado Financiero', _cuotaAlDia, detalleCuota),
-              const SizedBox(width: 8),
-              _buildItemRegla(
-                'Apto Médico',
-                _aptoMedicoVigente,
-                _aptoMedicoVigente ? 'Vigente' : 'Vencido',
-              ),
-              const SizedBox(width: 8),
-              _buildItemRegla(
-                'Crédito Clases',
-                _tieneCreditoDisponible,
-                detalleCredito,
-              ),
-              const SizedBox(width: 8),
-              _buildItemRegla(
-                'Matrícula',
-                _matriculaAlDia,
-                _matriculaAlDia ? 'Al Día' : 'Pendiente',
-              ),
-            ],
-          ),
-          const Spacer(),
-
-          Row(
-            children: [
-              if (_estadoHabilitado)
-                Expanded(
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.success,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 18),
-                    ),
-                    onPressed: () => _registrarIngreso(
-                      modo: 'AUTOMATICO',
-                      motivoExcepcion: '',
-                    ),
-                    icon: const Icon(Icons.check_circle_rounded, size: 24),
-                    label: const Text(
-                      'REGISTRAR INGRESO Y DESCONTAR CLASE',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+          if (_esperandoSeleccionDeporte) ...[
+            const Text(
+              '¿A qué deporte corresponde este ingreso?',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: _deportesActivosParaElegir.map((deporte) {
+                return ActionChip(
+                  label: Text(
+                    deporte,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                )
-              else
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.warning,
-                      side: const BorderSide(
-                        color: AppColors.warning,
-                        width: 2,
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 18),
-                    ),
-                    onPressed: () => _solicitarBypassManual(context),
-                    icon: const Icon(
-                      Icons.published_with_changes_rounded,
-                      size: 24,
-                    ),
-                    label: const Text(
-                      'AUTORIZAR EXCEPCIÓN MANUAL (ADMIN)',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
+                  backgroundColor: OquaColors.aqua.withValues(alpha: 0.12),
+                  onPressed: _buscando
+                      ? null
+                      : () => _elegirDeporteParaIngreso(deporte),
+                );
+              }).toList(),
+            ),
+            const Spacer(),
+          ] else ...[
+            Row(
+              children: [
+                _buildItemRegla(
+                  'Estado Financiero',
+                  _cuotaAlDia,
+                  detalleCuota,
                 ),
-            ],
-          ),
+                const SizedBox(width: 8),
+                _buildItemRegla(
+                  'Apto Médico',
+                  _aptoMedicoVigente,
+                  _aptoMedicoVigente ? 'Vigente' : 'Vencido',
+                ),
+                const SizedBox(width: 8),
+                _buildItemRegla(
+                  'Crédito Clases',
+                  _tieneCreditoDisponible,
+                  detalleCredito,
+                ),
+                const SizedBox(width: 8),
+                _buildItemRegla(
+                  'Matrícula',
+                  _matriculaAlDia,
+                  _matriculaAlDia ? 'Al Día' : 'Pendiente',
+                ),
+              ],
+            ),
+            const Spacer(),
+
+            Row(
+              children: [
+                if (_estadoHabilitado)
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: OquaColors.success,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 18),
+                      ),
+                      onPressed: () => _registrarIngreso(
+                        modo: 'AUTOMATICO',
+                        motivoExcepcion: '',
+                      ),
+                      icon: const Icon(Icons.check_circle_rounded, size: 24),
+                      label: const Text(
+                        'REGISTRAR INGRESO Y DESCONTAR CLASE',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: OquaColors.warning,
+                        side: const BorderSide(
+                          color: OquaColors.warning,
+                          width: 2,
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 18),
+                      ),
+                      onPressed: () => _solicitarBypassManual(context),
+                      icon: const Icon(
+                        Icons.published_with_changes_rounded,
+                        size: 24,
+                      ),
+                      label: const Text(
+                        'AUTORIZAR EXCEPCIÓN MANUAL (ADMIN)',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
 
   Widget _buildItemRegla(String titulo, bool cumple, String detalle) {
-    Color color = cumple ? AppColors.success : AppColors.danger;
+    Color color = cumple ? OquaColors.success : OquaColors.danger;
     return Expanded(
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.05),
-          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderRadius: BorderRadius.circular(OquaRadius.sm),
           border: Border.all(color: color.withValues(alpha: 0.3)),
         ),
         child: Row(
@@ -1508,7 +1686,7 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
                       width: 8,
                       height: 8,
                       decoration: const BoxDecoration(
-                        color: AppColors.success,
+                        color: OquaColors.success,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -1564,10 +1742,10 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
                         contentPadding: EdgeInsets.zero,
                         leading: CircleAvatar(
                           backgroundColor: esProfesor
-                              ? Colors.purple.shade100
+                              ? OquaColors.petrol.withValues(alpha: 0.12)
                               : (esExcepcion
-                                    ? Colors.orange.shade100
-                                    : Colors.green.shade100),
+                                    ? OquaColors.warningSoft
+                                    : OquaColors.successSoft),
                           child: Icon(
                             esProfesor
                                 ? Icons.badge
@@ -1575,20 +1753,20 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
                                       ? Icons.warning_rounded
                                       : Icons.check_rounded),
                             color: esProfesor
-                                ? Colors.purple.shade900
+                                ? OquaColors.petrol
                                 : (esExcepcion
-                                      ? Colors.orange.shade900
-                                      : Colors.green.shade900),
+                                      ? OquaColors.warning
+                                      : OquaColors.success),
                             size: 20,
                           ),
                         ),
                         title: Row(
                           children: [
-                            StatusBadge(
+                            OquaBadge(
                               label: esProfesor ? 'PROFE' : 'SOCIO',
                               color: esProfesor
-                                  ? Colors.purple.shade700
-                                  : AppColors.info,
+                                  ? OquaColors.petrol
+                                  : OquaColors.info,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -1610,10 +1788,10 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
                                     : 'DNI: $dni • Acceso OK (Quedan: ${data['creditosRestantes'] ?? 'Libre'})'),
                           style: TextStyle(
                             color: esProfesor
-                                ? Colors.purple.shade800
+                                ? OquaColors.petrol
                                 : (esExcepcion
-                                      ? Colors.orange.shade800
-                                      : Colors.grey),
+                                      ? OquaColors.warning
+                                      : OquaColors.textSecondary),
                           ),
                         ),
                         trailing: Text(

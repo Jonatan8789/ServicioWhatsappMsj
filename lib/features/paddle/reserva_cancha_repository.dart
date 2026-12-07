@@ -39,6 +39,28 @@ List<DocumentReference<Map<String, dynamic>>> _slotRefsDeReserva(
   ];
 }
 
+/// Para cada media hora que ocupa la reserva, los refs de TODOS los ids
+/// que indicarían que esa media hora ya está tomada (ver
+/// idsColisionPorMediaHoraCancha) — una reserva vieja de hora completa
+/// sigue bloqueando ambas mitades sin necesidad de migrar nada.
+List<List<DocumentReference<Map<String, dynamic>>>> _refsColisionDeReserva(
+  FirebaseFirestore firestore,
+  ReservaCanchaModel reserva,
+) {
+  return [
+    for (final grupo in idsColisionPorMediaHoraCancha(
+      fecha: reserva.fecha,
+      cancha: reserva.cancha,
+      horaInicio: reserva.horaInicio,
+      duracionHoras: reserva.duracionHoras,
+    ))
+      [
+        for (final id in grupo)
+          firestore.collection('reservas_canchas_slots').doc(id),
+      ],
+  ];
+}
+
 /// Crea una reserva de cancha garantizando, a nivel de Firestore, que dos
 /// personas reservando al mismo tiempo no puedan quedarse las dos con el
 /// mismo horario.
@@ -63,6 +85,7 @@ Future<void> reservarCanchaAtomica({
       .collection('reservas_canchas')
       .doc(reserva.id);
   final slotRefs = _slotRefsDeReserva(firestore, reserva);
+  final gruposColision = _refsColisionDeReserva(firestore, reserva);
   final fecha = reserva.fecha;
   final fechaUtc = DateTime(fecha.year, fecha.month, fecha.day);
 
@@ -74,10 +97,17 @@ Future<void> reservarCanchaAtomica({
   await firestore.runTransaction((transaction) async {
     // Todas las lecturas van antes que cualquier escritura (lo exige
     // Firestore dentro de una transacción).
-    for (final slotRef in slotRefs) {
-      final slotSnap = await transaction.get(slotRef);
-      if (slotSnap.exists) {
-        throw HorarioOcupadoException();
+    //
+    // 🕐 Por cada media hora que ocupa esta reserva se revisan TODOS los
+    // ids que podrían bloquearla (el de hora completa clásico Y el de la
+    // media hora específica) — basta con que exista UNO para que esa
+    // media hora ya esté tomada.
+    for (final grupo in gruposColision) {
+      for (final ref in grupo) {
+        final slotSnap = await transaction.get(ref);
+        if (slotSnap.exists) {
+          throw HorarioOcupadoException();
+        }
       }
     }
 

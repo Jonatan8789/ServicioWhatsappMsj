@@ -4,6 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'crear_partido_abierto_page.dart';
 import 'partido_abierto_model.dart';
 import 'partido_abierto_repository.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class PartidosAbiertosPage extends StatefulWidget {
   const PartidosAbiertosPage({super.key});
@@ -109,11 +111,9 @@ class _PartidosAbiertosPageState extends State<PartidosAbiertosPage> {
     final socioDocId = _socioDocId;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text('Partidos Abiertos'),
-        backgroundColor: const Color(0xFF0F172A),
-        foregroundColor: Colors.white,
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(
@@ -122,6 +122,8 @@ class _PartidosAbiertosPageState extends State<PartidosAbiertosPage> {
             builder: (_) => const CrearPartidoAbiertoPage(),
           ),
         ),
+        backgroundColor: OquaColors.aqua,
+        foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
         label: const Text('Crear partido'),
       ),
@@ -201,7 +203,7 @@ class _PartidosAbiertosPageState extends State<PartidosAbiertosPage> {
                         'No hay partidos abiertos por ahora.\n'
                         '¡Creá uno vos!',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.grey),
+                        style: TextStyle(color: OquaColors.textSecondary),
                       ),
                     ),
                   );
@@ -243,7 +245,7 @@ class _PartidosAbiertosPageState extends State<PartidosAbiertosPage> {
                             Text(
                               '${p.fecha.day}/${p.fecha.month}/${p.fecha.year} · '
                               '${p.horaInicio.toString().padLeft(2, '0')}:00 hs',
-                              style: const TextStyle(color: Colors.grey),
+                              style: const TextStyle(color: OquaColors.textSecondary),
                             ),
                             const SizedBox(height: 6),
                             FutureBuilder<Map<String, String>>(
@@ -271,7 +273,7 @@ class _PartidosAbiertosPageState extends State<PartidosAbiertosPage> {
                                   '⚠️ Tu categoría ($_categoriaPadelPropia) no '
                                   'coincide con la de este partido (${p.categoria}).',
                                   style: const TextStyle(
-                                    color: Colors.orange,
+                                    color: OquaColors.warning,
                                     fontSize: 11.5,
                                   ),
                                 ),
@@ -283,22 +285,9 @@ class _PartidosAbiertosPageState extends State<PartidosAbiertosPage> {
                               ),
                             ),
                             const SizedBox(height: 8),
-                            SizedBox(
-                              width: double.infinity,
-                              child: ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: yaAnotado
-                                      ? Colors.grey
-                                      : const Color(0xFF0F172A),
-                                  foregroundColor: Colors.white,
-                                ),
-                                onPressed: yaAnotado
-                                    ? null
-                                    : () => _unirme(p),
-                                child: Text(
-                                  yaAnotado ? 'Ya estás anotado' : 'Unirme',
-                                ),
-                              ),
+                            OquaButton(
+                              label: yaAnotado ? 'Ya estás anotado' : 'Unirme',
+                              onPressed: yaAnotado ? null : () => _unirme(p),
                             ),
                           ],
                         ),

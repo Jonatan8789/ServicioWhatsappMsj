@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+import '../../theme/oqua_colors.dart';
 
 class MonitorCocinaPage extends StatefulWidget {
   const MonitorCocinaPage({super.key});
@@ -15,16 +16,16 @@ class _MonitorCocinaPageState extends State<MonitorCocinaPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: OquaColors.petrol,
       appBar: AppBar(
         title: const Row(
           children: [
-            Icon(Icons.soup_kitchen_rounded, color: Colors.orange),
+            Icon(Icons.soup_kitchen_rounded, color: OquaColors.warning),
             SizedBox(width: 10),
             Text('Monitor de Cocina (KDS) - Comandas en Vivo'),
           ],
         ),
-        backgroundColor: const Color(0xFF1E293B),
+        backgroundColor: OquaColors.deepTeal,
         foregroundColor: Colors.white,
       ),
       body: StreamBuilder<QuerySnapshot>(
@@ -35,7 +36,7 @@ class _MonitorCocinaPageState extends State<MonitorCocinaPage> {
         builder: (context, snapshot) {
           if (!snapshot.hasData) {
             return const Center(
-              child: CircularProgressIndicator(color: Colors.orange),
+              child: CircularProgressIndicator(color: OquaColors.warning),
             );
           }
 
@@ -56,7 +57,7 @@ class _MonitorCocinaPageState extends State<MonitorCocinaPage> {
                   Icon(
                     Icons.check_circle_outline,
                     size: 70,
-                    color: Colors.green,
+                    color: OquaColors.success,
                   ),
                   SizedBox(height: 16),
                   Text(
@@ -94,10 +95,10 @@ class _MonitorCocinaPageState extends State<MonitorCocinaPage> {
                   .toList();
 
               return Card(
-                color: const Color(0xFF1E293B),
+                color: OquaColors.deepTeal,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
-                  side: const BorderSide(color: Colors.orange, width: 1.5),
+                  side: const BorderSide(color: OquaColors.warning, width: 1.5),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16.0),
@@ -110,7 +111,7 @@ class _MonitorCocinaPageState extends State<MonitorCocinaPage> {
                           Text(
                             origen,
                             style: const TextStyle(
-                              color: Colors.orange,
+                              color: OquaColors.warning,
                               fontWeight: FontWeight.bold,
                               fontSize: 18,
                             ),
@@ -149,7 +150,7 @@ class _MonitorCocinaPageState extends State<MonitorCocinaPage> {
                       const SizedBox(height: 12),
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.green.shade700,
+                          backgroundColor: OquaColors.success,
                           foregroundColor: Colors.white,
                           minimumSize: const Size.fromHeight(45),
                         ),

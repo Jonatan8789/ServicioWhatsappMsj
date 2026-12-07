@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import '../../shared/data_explorer.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/oqua_colors.dart';
 
 class _RegistroAuditoria {
   final String accion;
@@ -47,7 +47,7 @@ class AuditoriaPage extends StatelessWidget {
     final DateTime hace30Dias = DateTime.now().subtract(const Duration(days: 30));
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: OquaColors.background,
       appBar: AppBar(title: const Text('Auditoría del Sistema')),
       body: Padding(
         padding: const EdgeInsets.all(20),
@@ -75,7 +75,7 @@ class AuditoriaPage extends StatelessWidget {
                     'Mostrando los últimos 30 días. No es un registro exhaustivo de '
                     'todas las operaciones — cubre cambios de permisos, emisión de '
                     'comprobantes fiscales y anulaciones.',
-                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                    style: TextStyle(fontSize: 12, color: OquaColors.textSecondary),
                   ),
                 ),
                 Expanded(

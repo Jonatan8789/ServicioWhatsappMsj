@@ -28,6 +28,40 @@ class MovimientoStockService {
     });
   }
 
+  /// 🛒 Registra una compra/reposición de forma distinguible de un ajuste
+  /// manual: hasta ahora una reposición de stock se guardaba como 'Ajuste
+  /// Manual' (mismo tipo que una corrección por rotura/conteo), así que no
+  /// había forma de saber, mirando el historial, cuándo se compró de verdad
+  /// un insumo. Esto es lo que permite calcular la vida útil (días entre una
+  /// compra y la siguiente) de los insumos de mantenimiento.
+  static Future<void> registrarCompra({
+    required String productoId,
+    required String productoNombre,
+    required int cantidad,
+    double? costoUnitario,
+    String? proveedorId,
+    String? usuario,
+    DateTime? fecha,
+  }) async {
+    if (cantidad <= 0) return;
+    final firestore = FirebaseFirestore.instance;
+    final batch = firestore.batch();
+    batch.set(firestore.collection('movimientos_stock').doc(), {
+      'productoId': productoId,
+      'productoNombre': productoNombre,
+      'tipo': 'Compra',
+      'cantidad': cantidad,
+      'costoUnitario': costoUnitario,
+      'proveedorId': proveedorId,
+      'usuario': usuario,
+      'fecha': fecha != null ? Timestamp.fromDate(fecha) : FieldValue.serverTimestamp(),
+    });
+    batch.update(firestore.collection('inventario_general').doc(productoId), {
+      'stockActual': FieldValue.increment(cantidad),
+    });
+    await batch.commit();
+  }
+
   /// Variante para usar DENTRO de un WriteBatch ya existente (POS), para que
   /// el movimiento quede atómico junto con la venta y el descuento de stock.
   static void registrarMovimientoEnBatch(

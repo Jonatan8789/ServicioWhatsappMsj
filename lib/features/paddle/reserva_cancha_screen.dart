@@ -9,6 +9,8 @@ import 'item_pro_shop_venta.dart';
 import 'paddle_ids.dart';
 import 'reserva_cancha_model.dart';
 import 'reserva_cancha_repository.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class ReservaCanchaScreen extends StatefulWidget {
   const ReservaCanchaScreen({super.key});
@@ -22,8 +24,11 @@ class _ReservaCanchaScreenState extends State<ReservaCanchaScreen> {
 
   DateTime _fechaSeleccionada = DateTime.now();
   String? _canchaSeleccionada;
-  int? _horaInicioSeleccionada;
-  int _duracionHoras = 1;
+  // 🕐 Media hora real: antes la grilla sólo ofrecía horas enteras y no
+  // había forma de elegir duración (siempre 1 hora fija) — ver
+  // paddle_ids.dart.
+  double? _horaInicioSeleccionada;
+  double _duracionHoras = 1;
 
   bool _cargando = false;
 
@@ -45,7 +50,7 @@ class _ReservaCanchaScreenState extends State<ReservaCanchaScreen> {
     return null;
   }
 
-  double _precioHoraParaCancha(String cancha, int hora) {
+  double _precioHoraParaCancha(String cancha, double hora) {
     final c = _canchaPadelDe(cancha);
     final base = c?.precioBaseHoraSocio ?? _precioBaseSocio;
     final horaLuz = c?.horaInicioLuz ?? _horaInicioCargaLuz;
@@ -185,11 +190,11 @@ class _ReservaCanchaScreenState extends State<ReservaCanchaScreen> {
     }
     double total = 0.0;
     for (
-      int h = _horaInicioSeleccionada!;
-      h < _horaInicioSeleccionada! + _duracionHoras;
-      h++
+      double h = _horaInicioSeleccionada!;
+      h < _horaInicioSeleccionada! + _duracionHoras - 0.001;
+      h += 0.5
     ) {
-      total += _precioHoraParaCancha(_canchaSeleccionada!, h);
+      total += _precioHoraParaCancha(_canchaSeleccionada!, h) / 2;
     }
     return total + _totalProShopSeleccionado;
   }
@@ -259,14 +264,14 @@ class _ReservaCanchaScreenState extends State<ReservaCanchaScreen> {
           'socio_id': FirebaseAuth.instance.currentUser!.uid,
           'nombre_socio': nombreSocio,
           'origen':
-              'Reserva App - $_canchaSeleccionada ($_horaInicioSeleccionada:00 hs)',
+              'Reserva App - $_canchaSeleccionada (${formatHoraPadel(_horaInicioSeleccionada!)} hs)',
           'fecha_creacion': FieldValue.serverTimestamp(),
           'estado': 'Pendiente',
           'items': [
             {
               'id': 'servicio_cancha_paddle',
               'nombre':
-                  'Alquiler $_canchaSeleccionada ($_horaInicioSeleccionada:00 hs)',
+                  'Alquiler $_canchaSeleccionada (${formatHoraPadel(_horaInicioSeleccionada!)} hs)',
               'precio': totalCalculado - _totalProShopSeleccionado,
               'cantidad': 1,
               'es_producto_fisico': false,
@@ -318,14 +323,13 @@ class _ReservaCanchaScreenState extends State<ReservaCanchaScreen> {
     required String nombreSocio,
     required String cancha,
     required DateTime fecha,
-    required int horaInicio,
-    required int duracion,
+    required double horaInicio,
+    required double duracion,
   }) async {
     final String fechaFormateada =
         "${fecha.day.toString().padLeft(2, '0')}/${fecha.month.toString().padLeft(2, '0')}/${fecha.year}";
-    final String horaInicioStr = "${horaInicio.toString().padLeft(2, '0')}:00";
-    final String horaFinStr =
-        "${(horaInicio + duracion).toString().padLeft(2, '0')}:00";
+    final String horaInicioStr = formatHoraPadel(horaInicio);
+    final String horaFinStr = formatHoraPadel(horaInicio + duracion);
 
     final mensaje =
         '''
@@ -393,15 +397,17 @@ Hola *$nombreSocio*, confirmamos tu turno de pádel:
             _nombresDias[((data['diaSemana'] as num?)?.toInt() ?? 1) - 1];
         return Container(
           width: double.infinity,
-          color: Colors.indigo.shade50,
+          color: OquaColors.mint,
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              const Icon(Icons.event_repeat_rounded, color: Colors.indigo),
+              const Icon(Icons.event_repeat_rounded, color: OquaColors.petrol),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Turno fijo: $dia ${data['horaInicio']}:00hs - ${data['cancha']}',
+                  'Turno fijo: $dia '
+                  '${formatHoraPadel(((data['horaInicio'] as num?)?.toDouble()) ?? 0)}hs '
+                  '- ${data['cancha']}',
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
@@ -419,7 +425,7 @@ Hola *$nombreSocio*, confirmamos tu turno de pádel:
   Future<void> _cancelarTurnoFijo(String turnoId) async {
     final confirmar = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => OquaDialog(
         title: const Text('¿Cancelar turno fijo?'),
         content: const Text(
           'Se van a liberar las semanas futuras que todavía no pasaron.',
@@ -455,11 +461,12 @@ Hola *$nombreSocio*, confirmamos tu turno de pádel:
     final String dia = _nombresDias[_fechaSeleccionada.weekday - 1];
     final confirmar = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => OquaDialog(
         title: const Text('¿Hacer turno fijo?'),
         content: Text(
-          'Vas a reservar todos los $dia a las $_horaInicioSeleccionada:00hs '
-          'en $_canchaSeleccionada, automáticamente, hasta que lo canceles.',
+          'Vas a reservar todos los $dia a las '
+          '${formatHoraPadel(_horaInicioSeleccionada!)}hs en $_canchaSeleccionada, '
+          'automáticamente, hasta que lo canceles.',
         ),
         actions: [
           TextButton(
@@ -508,8 +515,6 @@ Hola *$nombreSocio*, confirmamos tu turno de pádel:
     return Scaffold(
       appBar: AppBar(
         title: const Text('Reservar Cancha'),
-        backgroundColor: const Color(0xFF0F172A),
-        foregroundColor: Colors.white,
       ),
       body: _cargando
           ? const Center(child: CircularProgressIndicator())
@@ -518,7 +523,7 @@ Hola *$nombreSocio*, confirmamos tu turno de pádel:
                 if (_socioDocId != null) _buildTurnoFijoActivo(),
                 Container(
                   padding: const EdgeInsets.all(16),
-                  color: Colors.white,
+                  color: OquaColors.surface,
                   child: Column(
                     children: [
                       DropdownButtonFormField<String>(
@@ -543,7 +548,10 @@ Hola *$nombreSocio*, confirmamos tu turno de pádel:
                         children: [
                           Text(
                             'Fecha: ${_fechaSeleccionada.day}/${_fechaSeleccionada.month}/${_fechaSeleccionada.year}',
-                            style: const TextStyle(fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: OquaColors.textPrimary,
+                            ),
                           ),
                           TextButton.icon(
                             icon: const Icon(Icons.calendar_month),
@@ -590,17 +598,21 @@ Hola *$nombreSocio*, confirmamos tu turno de pádel:
                       };
 
                       return GridView.builder(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(10),
                         gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 3,
-                              childAspectRatio: 1.5,
-                              crossAxisSpacing: 10,
-                              mainAxisSpacing: 10,
+                            const SliverGridDelegateWithMaxCrossAxisExtent(
+                              maxCrossAxisExtent: 100,
+                              childAspectRatio: 1.3,
+                              crossAxisSpacing: 6,
+                              mainAxisSpacing: 6,
                             ),
-                        itemCount: _horaCierre - _horaApertura,
+                        // 🕐 Media hora real: una celda cada 30 minutos (antes
+                        // una celda por hora completa) para que una reserva
+                        // de 1.5h deje realmente libre la media hora
+                        // sobrante.
+                        itemCount: (_horaCierre - _horaApertura) * 2,
                         itemBuilder: (context, index) {
-                          final hora = _horaApertura + index;
+                          final hora = _horaApertura + index * 0.5;
                           bool ocupado = false;
 
                           mapaReservas.forEach((id, r) {
@@ -608,7 +620,7 @@ Hola *$nombreSocio*, confirmamos tu turno de pádel:
                             if (fId == fechaIdStr &&
                                 r.cancha == _canchaSeleccionada) {
                               if (hora >= r.horaInicio &&
-                                  hora < (r.horaInicio + r.duracionHoras)) {
+                                  hora < (r.horaInicio + r.duracionHoras - 0.001)) {
                                 ocupado = true;
                               }
                             }
@@ -626,24 +638,35 @@ Hola *$nombreSocio*, confirmamos tu turno de pádel:
                             child: Container(
                               decoration: BoxDecoration(
                                 color: ocupado
-                                    ? Colors.red.shade100
+                                    ? OquaColors.dangerSoft
                                     : (esSeleccionado
-                                          ? Colors.indigo
-                                          : Colors.green.shade50),
+                                          ? OquaColors.mint
+                                          : OquaColors.successSoft),
                                 borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: ocupado
+                                      ? OquaColors.danger.withValues(alpha: 0.35)
+                                      : (esSeleccionado
+                                            ? OquaColors.aqua
+                                            : OquaColors.success.withValues(
+                                                alpha: 0.35,
+                                              )),
+                                  width: esSeleccionado ? 2 : 1,
+                                ),
                               ),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Text(
-                                    '${hora.toString().padLeft(2, '0')}:00 hs',
+                                    '${formatHoraPadel(hora)} hs',
                                     style: TextStyle(
+                                      fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                       color: esSeleccionado
-                                          ? Colors.white
+                                          ? OquaColors.petrol
                                           : (ocupado
-                                                ? Colors.red.shade900
-                                                : Colors.green.shade900),
+                                                ? OquaColors.danger
+                                                : OquaColors.success),
                                     ),
                                   ),
                                   Text(
@@ -653,10 +676,10 @@ Hola *$nombreSocio*, confirmamos tu turno de pádel:
                                               ? 'Elegido'
                                               : 'Libre'),
                                     style: TextStyle(
-                                      fontSize: 11,
+                                      fontSize: 9,
                                       color: esSeleccionado
-                                          ? Colors.white70
-                                          : Colors.grey.shade700,
+                                          ? OquaColors.textPrimary
+                                          : OquaColors.textSecondary,
                                     ),
                                   ),
                                 ],
@@ -670,7 +693,7 @@ Hola *$nombreSocio*, confirmamos tu turno de pádel:
                 ),
                 if (_productosProShop.isNotEmpty)
                   Container(
-                    color: Colors.white,
+                    color: OquaColors.surface,
                     child: ExpansionTile(
                       title: Text(
                         _itemsProShopSeleccionados.isEmpty
@@ -687,7 +710,9 @@ Hola *$nombreSocio*, confirmamos tu turno de pádel:
                             '${producto.nombre} (\$${producto.precioVenta.toStringAsFixed(0)} c/u)',
                             style: TextStyle(
                               fontSize: 13,
-                              color: sinStock ? Colors.grey : Colors.black87,
+                              color: sinStock
+                                  ? OquaColors.textSecondary
+                                  : OquaColors.textPrimary,
                             ),
                           ),
                           subtitle: Text('Stock: ${producto.stockActual}'),
@@ -725,54 +750,63 @@ Hola *$nombreSocio*, confirmamos tu turno de pádel:
                   ),
                 Container(
                   padding: const EdgeInsets.all(16),
-                  color: Colors.white,
+                  color: OquaColors.surface,
                   child: Column(
                     children: [
+                      DropdownButtonFormField<double>(
+                        initialValue: _duracionHoras,
+                        decoration: const InputDecoration(
+                          labelText: 'Duración',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        items: const [
+                          DropdownMenuItem(value: 1, child: Text('1 Hora')),
+                          DropdownMenuItem(
+                            value: 1.5,
+                            child: Text('1 Hora y Media'),
+                          ),
+                          DropdownMenuItem(value: 2, child: Text('2 Horas')),
+                        ],
+                        onChanged: (val) =>
+                            setState(() => _duracionHoras = val ?? 1),
+                      ),
+                      const SizedBox(height: 12),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           const Text(
                             'Total:',
-                            style: TextStyle(fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: OquaColors.textPrimary,
+                            ),
                           ),
                           Text(
                             '\$${totalCalculado.toStringAsFixed(0)} ARS',
                             style: const TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.bold,
-                              color: Colors.green,
+                              color: OquaColors.success,
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 8),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 48,
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF0F172A),
-                            foregroundColor: Colors.white,
-                          ),
-                          onPressed: _horaInicioSeleccionada == null
-                              ? null
-                              : _confirmarReserva,
-                          child: const Text('Confirmar Reserva'),
-                        ),
+                      OquaButton(
+                        label: 'Confirmar Reserva',
+                        onPressed: _horaInicioSeleccionada == null
+                            ? null
+                            : _confirmarReserva,
                       ),
                       const SizedBox(height: 8),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          icon: const Icon(
-                            Icons.event_repeat_rounded,
-                            size: 18,
-                          ),
-                          label: const Text('Hacer turno fijo semanal'),
-                          onPressed: _horaInicioSeleccionada == null
-                              ? null
-                              : _hacerTurnoFijo,
-                        ),
+                      OquaButton(
+                        label: 'Hacer turno fijo semanal',
+                        icon: Icons.event_repeat_rounded,
+                        outlined: true,
+                        onPressed: _horaInicioSeleccionada == null
+                            ? null
+                            : _hacerTurnoFijo,
                       ),
                     ],
                   ),

@@ -93,6 +93,22 @@ service cloud.firestore {
           // Abierto (ver crear_partido_abierto_page.dart).
           'categoriaPadel', 'posicionPadel',
         ]);
+      // 🚨 CRÍTICO (hallado auditando el bug de cuenta corriente para
+      // Clientes): este doc sólo aceptaba 'allow write: if esAdmin()' para
+      // cualquier escritura que NO fuera autoservicio del propio socio —
+      // pero pos_caja_page.dart (cuenta corriente, matrícula, cuota) y
+      // cobro_manual_adelantado_dialog.dart (cuenta corriente) actualizan
+      // ESTOS MISMOS 4 campos acá DENTRO DEL MISMO BATCH que la venta/cobro,
+      // desde pantallas que un cajero (no-admin) usa a diario. Sin esta
+      // excepción, cualquier cajero que cobrara con "Cuenta Corriente" o
+      // asentara una matrícula/cuota en caja hacía fallar el batch ENTERO
+      // por permission-denied. Deliberadamente NO incluye huellaHash/
+      // huellasHashes/fechaReseteoHuellas ni grupoFamiliarId — esas acciones
+      // (resetear biometría, vincular/desvincular grupo familiar) se
+      // decidieron admin-only, con los botones correspondientes ocultos
+      // para cajero en socio_detalle_page.dart.
+      allow update: if esStaffOperativo() &&
+        soloModifica(['saldoCuentaCorriente', 'matriculaAlDia', 'fechaPagoMatricula', 'ultimoMesPago']);
     }
     // Subcolecciones del socio (cuenta_corriente, etc.): datos financieros y
     // de estado — sólo el staff/admin (o las Cloud Functions vía Admin SDK,
@@ -111,6 +127,14 @@ service cloud.firestore {
 
     match /profesores/{document=**} { allow read: if estaAutenticado(); allow write: if esAdmin(); }
 
+    // 🧾 CLIENTES NO-SOCIOS — padrón liviano para quien alquila cancha de
+    // pádel o compra en el buffet sin ser socio (ver clientes_page.dart,
+    // canchas_page.dart y pos_caja_page.dart). esStaffOperativo (no sólo
+    // admin) porque un cajero/recepcionista tiene que poder dar de alta un
+    // cliente nuevo en el momento, al mostrador, igual que ya puede con
+    // inventario_general.
+    match /clientes/{document=**} { allow read: if estaAutenticado(); allow write: if esStaffOperativo(); }
+
     // ⚙️ CONFIGURACIONES Y PARÁMETROS GLOBALES
     match /configuracion/{document=**} { allow read: if estaAutenticado(); allow write: if esAdmin(); }
     match /configuracion_paddle/{document=**} { allow read: if estaAutenticado(); allow write: if esAdmin(); }
@@ -119,6 +143,7 @@ service cloud.firestore {
     // de configuracion_paddle/canchas, ver cancha_padel_model.dart.
     match /canchas_padel/{canchaId} { allow read: if estaAutenticado(); allow write: if esAdmin(); }
     match /configuracion_natatorio/{document=**} { allow read: if estaAutenticado(); allow write: if esAdmin(); }
+    match /promociones_ingreso/{document=**} { allow read: if estaAutenticado(); allow write: if esAdmin(); }
     match /configuraciones_fiscales/{document=**} { allow read: if esAdmin(); allow write: if esAdmin(); }
     match /terminales_caja/{document=**} { allow read: if estaAutenticado(); allow write: if esAdmin(); }
 
@@ -321,6 +346,13 @@ service cloud.firestore {
     // propia compra como pagada/fiscalizada sin haber pagado. El webhook
     // (Admin SDK) no se ve afectado por este cambio.
     match /ventas_buffet/{document=**} { allow read: if estaAutenticado(); allow write: if esStaffOperativo(); }
+    // 🚨 Igual bug que 'movimientos_stock'/'historial_precios': sin regla
+    // propia caía en el default-deny (sólo-admin) del final, pero esto se
+    // escribe DENTRO DEL MISMO BATCH que "Registrar Cobro" de cuenta
+    // corriente (cobro_manual_adelantado_dialog.dart,
+    // registrar_cobro_cliente_dialog.dart) — un cajero no-admin nunca
+    // podía cobrar una cuota/cuenta corriente, fallaba el batch entero.
+    match /caja_movimientos/{document=**} { allow read: if estaAutenticado(); allow write: if esStaffOperativo(); }
     match /comandas_cocina/{document=**} { allow read: if estaAutenticado(); allow write: if esStaffOperativo(); }
     match /mesas_activas/{document=**} { allow read: if estaAutenticado(); allow write: if esStaffOperativo(); }
     match /ventas_pendientes/{document=**} {
@@ -353,6 +385,24 @@ service cloud.firestore {
     // sigue siendo admin-only vía buffet_productos más arriba.
     match /inventario_general/{document=**} { allow read: if estaAutenticado(); allow write: if esStaffOperativo(); }
     match /proveedores/{document=**} { allow read, write: if esAdmin(); }
+
+    // 📊 TRAZABILIDAD DE INVENTARIO — auditoría create-only (ni admin puede
+    // editar/borrar un asiento ya escrito). 🚨 Antes NINGUNA de las dos
+    // tenía una regla propia y caían en el default-deny del final
+    // (sólo-admin): el POS escribe 'movimientos_stock' DENTRO DEL MISMO
+    // BATCH que la venta (ver MovimientoStockService.registrarMovimientoEnBatch),
+    // así que cualquier venta hecha por un cajero (no-admin) que tocara
+    // stock fallaba el checkout ENTERO por permission-denied.
+    match /movimientos_stock/{document=**} {
+      allow read: if estaAutenticado();
+      allow create: if esStaffOperativo();
+      allow update, delete: if false;
+    }
+    match /historial_precios/{document=**} {
+      allow read: if estaAutenticado();
+      allow create: if esStaffOperativo();
+      allow update, delete: if false;
+    }
 
     // 📋 AUDITORÍA — registro de operaciones sensibles del sistema.
     // create-only e inmutable: ni siquiera un admin puede editar o borrar

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 import 'clase_gimnasio_model.dart';
 import 'clase_gimnasio_repository.dart';
 
@@ -32,7 +34,7 @@ class _GestionClasesGimnasioPageState
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
+        builder: (ctx, setModalState) => OquaDialog(
           title: const Text('Nueva clase'),
           content: SingleChildScrollView(
             child: Column(
@@ -119,14 +121,14 @@ class _GestionClasesGimnasioPageState
     );
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text('Clases del Gimnasio'),
-        backgroundColor: const Color(0xFF0F172A),
-        foregroundColor: Colors.white,
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _crearClase,
+        backgroundColor: OquaColors.aqua,
+        foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
         label: const Text('Nueva clase'),
       ),
@@ -139,7 +141,10 @@ class _GestionClasesGimnasioPageState
               children: [
                 Text(
                   'Fecha: ${_fechaSeleccionada.day}/${_fechaSeleccionada.month}/${_fechaSeleccionada.year}',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: OquaColors.textPrimary,
+                  ),
                 ),
                 TextButton.icon(
                   icon: const Icon(Icons.calendar_month),
@@ -194,7 +199,7 @@ class _GestionClasesGimnasioPageState
                   return const Center(
                     child: Text(
                       'No hay clases creadas para este día.',
-                      style: TextStyle(color: Colors.grey),
+                      style: TextStyle(color: OquaColors.textSecondary),
                     ),
                   );
                 }
@@ -209,11 +214,15 @@ class _GestionClasesGimnasioPageState
                       child: ExpansionTile(
                         title: Text(
                           '${c.nombre} · ${c.horaInicio.toString().padLeft(2, '0')}:00 hs',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: OquaColors.textPrimary,
+                          ),
                         ),
                         subtitle: Text(
                           '${c.profesorNombre} · ${c.inscriptosIds.length}/${c.cupoMaximo} '
                           '${c.listaEsperaIds.isNotEmpty ? '· ${c.listaEsperaIds.length} en espera' : ''}',
+                          style: const TextStyle(color: OquaColors.textSecondary),
                         ),
                         children: [
                           if (c.inscriptosNombres.isEmpty &&
@@ -222,7 +231,7 @@ class _GestionClasesGimnasioPageState
                               padding: EdgeInsets.all(12),
                               child: Text(
                                 'Sin inscriptos todavía.',
-                                style: TextStyle(color: Colors.grey),
+                                style: TextStyle(color: OquaColors.textSecondary),
                               ),
                             ),
                           ...List.generate(c.inscriptosIds.length, (idx) {
@@ -230,13 +239,16 @@ class _GestionClasesGimnasioPageState
                               dense: true,
                               leading: const Icon(
                                 Icons.check_circle,
-                                color: Colors.green,
+                                color: OquaColors.success,
                               ),
-                              title: Text(c.inscriptosNombres[idx]),
+                              title: Text(
+                                c.inscriptosNombres[idx],
+                                style: const TextStyle(color: OquaColors.textPrimary),
+                              ),
                               trailing: IconButton(
                                 icon: const Icon(
                                   Icons.close,
-                                  color: Colors.red,
+                                  color: OquaColors.danger,
                                 ),
                                 onPressed: () =>
                                     _quitarSocio(c, c.inscriptosIds[idx]),
@@ -246,16 +258,25 @@ class _GestionClasesGimnasioPageState
                           ...List.generate(c.listaEsperaIds.length, (idx) {
                             return ListTile(
                               dense: true,
-                              leading: Text('#${idx + 1}'),
-                              title: Text(c.listaEsperaNombres[idx]),
+                              leading: Text(
+                                '#${idx + 1}',
+                                style: const TextStyle(color: OquaColors.textSecondary),
+                              ),
+                              title: Text(
+                                c.listaEsperaNombres[idx],
+                                style: const TextStyle(color: OquaColors.textPrimary),
+                              ),
                               subtitle: const Text(
                                 'En lista de espera',
-                                style: TextStyle(fontSize: 11),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: OquaColors.textSecondary,
+                                ),
                               ),
                               trailing: IconButton(
                                 icon: const Icon(
                                   Icons.close,
-                                  color: Colors.red,
+                                  color: OquaColors.danger,
                                 ),
                                 onPressed: () =>
                                     _quitarSocio(c, c.listaEsperaIds[idx]),

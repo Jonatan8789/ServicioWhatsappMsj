@@ -8,6 +8,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 /// (canchas_page.dart, reserva_cancha_screen.dart) tienen que filtrar por
 /// este mismo valor para encontrar los productos reales cargados ahí.
 const String tipoInventarioProShop = 'Pro-Shop / Indumentaria';
+const String tipoInventarioMantenimiento = 'Insumos / Mantenimiento';
 
 class ComponenteComboGeneral {
   final String itemInventarioId;

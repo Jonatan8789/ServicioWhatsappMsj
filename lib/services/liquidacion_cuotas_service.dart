@@ -38,22 +38,47 @@ class LiquidacionCuotasService {
       // nada. Ahora se resuelve todo con 2 consultas `collectionGroup` (una
       // sola vez, fuera del loop) más un cálculo en memoria para el tamaño
       // de cada grupo familiar a partir de los socios activos ya cargados.
+      // 🏷️ Multi-deporte: la deduplicación ya no puede ser "por socio" (hoy
+      // un socio puede tener varias cuotas en el mismo período, una por cada
+      // asignación deportiva activa) — se llavea por 'socioId_asignacionId'
+      // para que facturar un deporte nuevo a mitad de ciclo, o un pago
+      // manual de UN deporte puntual, no bloquee/duplique la facturación del
+      // resto de las asignaciones del mismo socio.
+      //
+      // El cobro manual en caja (pos_caja_page.dart, 'esCuotaSocial') sigue
+      // generando un único doc de 'cuotas_pagas' SIN 'asignacionId' (cobra
+      // "la cuota" del socio, no todavía por deporte individual) — esos
+      // casos se tratan como un pago genérico que cubre TODAS las
+      // asignaciones activas del socio ese período, igual que el
+      // comportamiento de antes de este cambio.
+      final Set<String> sociosConPagoGenerico = {};
+      final Set<String> clavesConPagoEspecifico = {};
+
+      void registrarPago(QueryDocumentSnapshot<Map<String, dynamic>> d) {
+        final socioId = d.reference.parent.parent!.id;
+        final asignacionId = d.data()['asignacionId']?.toString();
+        if (asignacionId == null || asignacionId.isEmpty) {
+          sociosConPagoGenerico.add(socioId);
+        } else {
+          clavesConPagoEspecifico.add('${socioId}_$asignacionId');
+        }
+      }
+
       final cuotasPagasSnap = await _firestore
           .collectionGroup('cuotas_pagas')
           .where('periodo', isEqualTo: periodo)
           .get();
-      final Set<String> sociosConCuotaPaga = cuotasPagasSnap.docs
-          .map((d) => d.reference.parent.parent!.id)
-          .toSet();
+      for (var d in cuotasPagasSnap.docs) {
+        registrarPago(d);
+      }
 
       final movimientosPeriodoSnap = await _firestore
           .collectionGroup('cuenta_corriente')
           .where('periodo', isEqualTo: periodo)
           .get();
-      final Set<String> sociosConMovimientoPeriodo = movimientosPeriodoSnap
-          .docs
-          .map((d) => d.reference.parent.parent!.id)
-          .toSet();
+      for (var d in movimientosPeriodoSnap.docs) {
+        registrarPago(d);
+      }
 
       final Map<String, int> tamanoGrupoFamiliar = {};
       for (var doc in sociosSnap.docs) {
@@ -76,97 +101,110 @@ class LiquidacionCuotasService {
           continue; // No le genera cuota este mes porque tiene la promo paga
         }
 
-        // 🔍 2. Buscar la tarifa mensual regular
-        double? precioBase;
-        for (var tarifa in listaTarifas) {
-          if (tarifa.deporte == socio.deporte &&
-              tarifa.frecuencia == socio.frecuencia &&
-              tarifa.esVigenteEn(hoy)) {
-            precioBase = tarifa.precioRegular;
-            break;
-          }
-        }
-
-        if (precioBase == null || precioBase <= 0) {
-          fallidosSinTarifa++;
-          continue;
-        }
-
-        // 📌 3. VERIFICACIÓN ANTI-DUPLICACIÓN (resuelta arriba, sin I/O acá)
-        if (sociosConCuotaPaga.contains(socio.id) ||
-            sociosConMovimientoPeriodo.contains(socio.id)) {
+        // 📌 Pago genérico (cobro manual en caja, sin asignacionId): cubre
+        // TODAS las asignaciones activas de este socio para el período.
+        if (sociosConPagoGenerico.contains(socio.id)) {
           omitidosYaExistentes++;
           continue;
         }
 
-        // 4. Cálculo de montos — descuento escolar vs. familiar NO se
-        // acumulan (se aplica el mayor de los dos) para evitar descuentos
-        // compuestos fuera de control.
-        double descuentoPorcentaje = 0.0;
-        String? motivoDescuento;
-        if (socio.esEstudianteEscuela && socio.descuentoEscolarPorcentaje > 0) {
-          descuentoPorcentaje = socio.descuentoEscolarPorcentaje;
-          motivoDescuento = 'Escolar';
-        }
+        // 4. Cálculo del descuento — escolar vs. familiar NO se acumulan (se
+        // aplica el mayor de los dos) para evitar descuentos compuestos
+        // fuera de control. Se calcula una sola vez por socio y se aplica a
+        // la cuota de CADA deporte activo (multi-deporte: una línea de
+        // cuenta corriente por asignación, no una sola por socio). Misma
+        // regla que el cobro manual en caja — ver FamiliaService.
+        final int integrantesGrupo =
+            (socio.grupoFamiliarId != null && socio.grupoFamiliarId!.isNotEmpty)
+                ? (tamanoGrupoFamiliar[socio.grupoFamiliarId!] ?? 0)
+                : 0;
+        final descuento = _familiaService.calcularDescuentoCuota(
+          esEstudianteEscuela: socio.esEstudianteEscuela,
+          descuentoEscolarPorcentaje: socio.descuentoEscolarPorcentaje,
+          integrantesGrupoFamiliar: integrantesGrupo,
+          descuentoIngresoPorcentaje: socio.promoIngresoVigenteEn(periodo)
+              ? socio.descuentoIngresoPorcentaje
+              : 0.0,
+          motivoIngreso: socio.promoIngresoNombre,
+        );
+        final double descuentoPorcentaje = descuento.porcentaje;
+        final String? motivoDescuento = descuento.motivo;
 
-        if (socio.grupoFamiliarId != null &&
-            socio.grupoFamiliarId!.isNotEmpty) {
-          final int integrantes =
-              tamanoGrupoFamiliar[socio.grupoFamiliarId!] ?? 0;
-          final double descuentoFamiliar = _familiaService.descuentoPorTamano(
-            integrantes,
-          );
-          if (descuentoFamiliar > descuentoPorcentaje) {
-            descuentoPorcentaje = descuentoFamiliar;
-            motivoDescuento = 'Familiar';
+        for (var asignacion in socio.asignacionesDeportivas.where(
+          (a) => a.activo,
+        )) {
+          // 📌 Dedup por 'socioId_asignacionId': una cuota manual o
+          // automática de UN deporte no bloquea ni duplica la de los demás.
+          final String clave = '${socio.id}_${asignacion.id}';
+          if (clavesConPagoEspecifico.contains(clave)) {
+            omitidosYaExistentes++;
+            continue;
           }
-        }
 
-        final double descuentoMonto = precioBase * (descuentoPorcentaje / 100);
-        final double montoFinal = precioBase - descuentoMonto;
+          // 🔍 Buscar la tarifa mensual regular de ESTE deporte
+          double? precioBase;
+          for (var tarifa in listaTarifas) {
+            if (tarifa.deporte == asignacion.deporte &&
+                tarifa.frecuencia == asignacion.frecuencia &&
+                tarifa.esVigenteEn(hoy)) {
+              precioBase = tarifa.precioRegular;
+              break;
+            }
+          }
 
-        final DocumentReference docMovimientoRef = _firestore
-            .collection('socios')
-            .doc(socio.id)
-            .collection('cuenta_corriente')
-            .doc();
+          if (precioBase == null || precioBase <= 0) {
+            fallidosSinTarifa++;
+            continue;
+          }
 
-        String detalleConcepto =
-            'Cuota Mensual $nombreMes - ${socio.deporte} (${socio.frecuencia})';
-        if (descuentoPorcentaje > 0) {
-          detalleConcepto +=
-              ' [Dto. $motivoDescuento ${descuentoPorcentaje.toStringAsFixed(0)}%]';
-        }
+          final double descuentoMonto =
+              precioBase * (descuentoPorcentaje / 100);
+          final double montoFinal = precioBase - descuentoMonto;
 
-        batch.set(docMovimientoRef, {
-          'fecha': DateTime.now(),
-          'tipo': 'Cuota Mensual',
-          'periodo': periodo,
-          'mesPeriodo': periodo,
-          'concepto': detalleConcepto,
-          'precioBase': precioBase,
-          'descuentoAplicado': descuentoMonto,
-          'monto': montoFinal,
-          'estado': 'Pendiente',
-          'origen': 'LIQUIDACION_MASIVA',
-          'facturadoArca': false,
-        });
+          final DocumentReference docMovimientoRef = _firestore
+              .collection('socios')
+              .doc(socio.id)
+              .collection('cuenta_corriente')
+              .doc();
 
-        final DocumentReference socioRef = _firestore
-            .collection('socios')
-            .doc(socio.id);
-        batch.update(socioRef, {
-          'saldoCuentaCorriente': FieldValue.increment(-montoFinal),
-        });
+          String detalleConcepto =
+              'Cuota Mensual $nombreMes - ${asignacion.deporte} (${asignacion.frecuencia})';
+          if (descuentoPorcentaje > 0) {
+            detalleConcepto +=
+                ' [Dto. $motivoDescuento ${descuentoPorcentaje.toStringAsFixed(0)}%]';
+          }
 
-        procesados++;
-        totalDebitado += montoFinal;
-        contadorBatch += 2;
+          batch.set(docMovimientoRef, {
+            'fecha': DateTime.now(),
+            'tipo': 'Cuota Mensual',
+            'periodo': periodo,
+            'mesPeriodo': periodo,
+            'asignacionId': asignacion.id,
+            'concepto': detalleConcepto,
+            'precioBase': precioBase,
+            'descuentoAplicado': descuentoMonto,
+            'monto': montoFinal,
+            'estado': 'Pendiente',
+            'origen': 'LIQUIDACION_MASIVA',
+            'facturadoArca': false,
+          });
 
-        if (contadorBatch >= 450) {
-          await batch.commit();
-          batch = _firestore.batch();
-          contadorBatch = 0;
+          final DocumentReference socioRef = _firestore
+              .collection('socios')
+              .doc(socio.id);
+          batch.update(socioRef, {
+            'saldoCuentaCorriente': FieldValue.increment(-montoFinal),
+          });
+
+          procesados++;
+          totalDebitado += montoFinal;
+          contadorBatch += 2;
+
+          if (contadorBatch >= 450) {
+            await batch.commit();
+            batch = _firestore.batch();
+            contadorBatch = 0;
+          }
         }
       }
 

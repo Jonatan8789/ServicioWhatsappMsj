@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class LiquidacionesProfesoresPage extends StatefulWidget {
   const LiquidacionesProfesoresPage({super.key});
@@ -86,10 +88,10 @@ class _LiquidacionesProfesoresPageState
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) => AlertDialog(
+        builder: (context, setModalState) => OquaDialog(
           title: Row(
             children: [
-              const Icon(Icons.history_edu, color: Color(0xFF0F172A)),
+              const Icon(Icons.history_edu, color: OquaColors.petrol),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -142,7 +144,7 @@ class _LiquidacionesProfesoresPageState
                   ),
                   trailing: const Icon(Icons.calendar_month),
                   shape: RoundedRectangleBorder(
-                    side: BorderSide(color: Colors.grey.shade300),
+                    side: BorderSide(color: OquaColors.surfaceBorder),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   onTap: () async {
@@ -166,9 +168,6 @@ class _LiquidacionesProfesoresPageState
               child: const Text('Cancelar'),
             ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0F172A),
-              ),
               onPressed: () async {
                 final double nuevoMonto =
                     double.tryParse(valorHoraCtrl.text) ?? 0.0;
@@ -190,7 +189,7 @@ class _LiquidacionesProfesoresPageState
                       content: Text(
                         '✅ Esquema tarifario asentado en histórico.',
                       ),
-                      backgroundColor: Colors.teal,
+                      backgroundColor: OquaColors.aqua,
                     ),
                   );
                 }
@@ -245,11 +244,9 @@ class _LiquidacionesProfesoresPageState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text('Liquidación de Profesores & Cuadro Tarifario'),
-        backgroundColor: const Color(0xFF0F172A),
-        foregroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.add_chart_rounded),
@@ -305,7 +302,7 @@ class _LiquidacionesProfesoresPageState
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade300),
+        side: BorderSide(color: OquaColors.surfaceBorder),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -320,16 +317,13 @@ class _LiquidacionesProfesoresPageState
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
-                    color: Color(0xFF0F172A),
+                    color: OquaColors.textPrimary,
                   ),
                 ),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.teal.shade800,
-                    foregroundColor: Colors.white,
-                  ),
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Asignar Tarifa'),
+                OquaButton(
+                  label: 'Asignar Tarifa',
+                  icon: Icons.add,
+                  expand: false,
                   onPressed: () => _mostrarDialogoConfiguracionTarifa(),
                 ),
               ],
@@ -351,7 +345,7 @@ class _LiquidacionesProfesoresPageState
                     return const Center(
                       child: Text(
                         'Sin tarifas registradas. Creá una tarifa por actividad.',
-                        style: TextStyle(color: Colors.grey),
+                        style: TextStyle(color: OquaColors.textSecondary),
                       ),
                     );
                   }
@@ -369,9 +363,9 @@ class _LiquidacionesProfesoresPageState
                         margin: const EdgeInsets.only(bottom: 8),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: OquaColors.surface,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.grey.shade200),
+                          border: Border.all(color: OquaColors.surfaceBorder),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -383,22 +377,23 @@ class _LiquidacionesProfesoresPageState
                                   '${data['actividad']} (${data['profesorNombre']})',
                                   style: const TextStyle(
                                     fontWeight: FontWeight.bold,
+                                    color: OquaColors.textPrimary,
                                   ),
                                 ),
                                 Text(
                                   'Vigencia desde: ${DateFormat('dd/MM/yyyy').format(vigencia)}',
                                   style: const TextStyle(
                                     fontSize: 12,
-                                    color: Colors.grey,
+                                    color: OquaColors.textSecondary,
                                   ),
                                 ),
                               ],
                             ),
                             Text(
                               '\$${valor.toStringAsFixed(2)} / hora',
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: Colors.green.shade800,
+                                color: OquaColors.success,
                               ),
                             ),
                           ],
@@ -480,7 +475,7 @@ class _LiquidacionesProfesoresPageState
               ),
               child: ExpansionTile(
                 leading: const CircleAvatar(
-                  backgroundColor: Color(0xFF0F172A),
+                  backgroundColor: OquaColors.petrol,
                   child: Icon(Icons.person, color: Colors.white),
                 ),
                 title: Text(
@@ -488,11 +483,12 @@ class _LiquidacionesProfesoresPageState
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
+                    color: OquaColors.textPrimary,
                   ),
                 ),
                 subtitle: Text(
                   'Actividades pendientes: ${totalHorasPorActividad.length}',
-                  style: const TextStyle(color: Colors.blueGrey),
+                  style: const TextStyle(color: OquaColors.textSecondary),
                 ),
                 trailing: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -503,12 +499,12 @@ class _LiquidacionesProfesoresPageState
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
-                        color: Colors.green,
+                        color: OquaColors.success,
                       ),
                     ),
                     const Text(
                       'A Liquidar',
-                      style: TextStyle(fontSize: 11, color: Colors.grey),
+                      style: TextStyle(fontSize: 11, color: OquaColors.textSecondary),
                     ),
                   ],
                 ),
@@ -528,10 +524,16 @@ class _LiquidacionesProfesoresPageState
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text('• $act: ${horas.toStringAsFixed(1)} hs'),
+                                Text(
+                                  '• $act: ${horas.toStringAsFixed(1)} hs',
+                                  style: const TextStyle(color: OquaColors.textPrimary),
+                                ),
                                 Text(
                                   '\$${monto.toStringAsFixed(2)} ARS',
-                                  style: const TextStyle(fontWeight: FontWeight.bold),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: OquaColors.textPrimary,
+                                  ),
                                 ),
                               ],
                             ),
@@ -541,26 +543,21 @@ class _LiquidacionesProfesoresPageState
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            OutlinedButton.icon(
-                              icon: const Icon(Icons.add, size: 16),
-                              label: const Text('Tarifa Específica'),
+                            OquaButton(
+                              label: 'Tarifa Específica',
+                              icon: Icons.add,
+                              outlined: true,
+                              expand: false,
                               onPressed: () => _mostrarDialogoConfiguracionTarifa(
                                 profesorId: pId,
                                 profesorNombre: pNombre,
                               ),
                             ),
-                            ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.green.shade800,
-                              ),
-                              icon: const Icon(
-                                Icons.check_circle_outline,
-                                color: Colors.white,
-                              ),
-                              label: const Text(
-                                'Cerrar y Emitir Liquidación',
-                                style: TextStyle(color: Colors.white),
-                              ),
+                            OquaButton(
+                              label: 'Cerrar y Emitir Liquidación',
+                              icon: Icons.check_circle_outline,
+                              expand: false,
+                              accentColor: OquaColors.success,
                               onPressed: acumuladoGeneralARS <= 0
                                   ? null
                                   : () async {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../../theme/oqua_colors.dart';
 import 'rutina_model.dart';
 
 class MiRutinaPage extends StatelessWidget {
@@ -30,7 +31,7 @@ class MiRutinaPage extends StatelessWidget {
                 'Todavía no tenés una rutina asignada.\n'
                 'Pedile al profesor que te la cargue.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.grey),
+                style: TextStyle(color: OquaColors.textSecondary),
               ),
             ),
           );
@@ -47,12 +48,12 @@ class MiRutinaPage extends StatelessWidget {
             Text(
               'Asignada por ${rutina.asignadoPorNombre} el '
               '${rutina.fechaAsignacion.day}/${rutina.fechaAsignacion.month}/${rutina.fechaAsignacion.year}',
-              style: const TextStyle(color: Colors.grey, fontSize: 12),
+              style: const TextStyle(color: OquaColors.textSecondary, fontSize: 12),
             ),
             if (rutina.notas.isNotEmpty) ...[
               const SizedBox(height: 8),
               Card(
-                color: const Color(0xFFEFF6FF),
+                color: OquaColors.mint,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Text(rutina.notas),
@@ -66,7 +67,7 @@ class MiRutinaPage extends StatelessWidget {
                 child: ListTile(
                   leading: const Icon(
                     Icons.fitness_center,
-                    color: Color(0xFF0A3B43),
+                    color: OquaColors.petrol,
                   ),
                   title: Text(
                     e.nombre,

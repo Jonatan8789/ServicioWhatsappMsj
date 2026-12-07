@@ -7,6 +7,7 @@ import 'package:natatorio_app/features/buffet/explorador_ventas_page.dart';
 import 'package:natatorio_app/features/inventario/inventario_general_page.dart';
 import 'package:natatorio_app/features/inventario/inventario_general_model.dart';
 import 'package:natatorio_app/features/paddle/canchas_page.dart';
+import 'package:natatorio_app/features/paddle/paddle_ids.dart';
 import 'package:natatorio_app/features/natatorio/andariveles_page.dart';
 import 'package:natatorio_app/features/paddle/admin_partidos_abiertos_page.dart';
 import 'package:natatorio_app/features/gimnasio/gestion_clases_gimnasio_page.dart';
@@ -26,6 +27,7 @@ import '../socios/socios_page.dart';
 import '../socios/socio_detalle_page.dart';
 import '../socios/editar_socio_page.dart';
 import '../tarifas/tarifas_page.dart';
+import '../admin/promociones_ingreso_page.dart';
 import '../profesores/cronogramas_page.dart';
 import '../asistencias/nomina_diaria_page.dart';
 import '../asistencias/control_acceso_page.dart';
@@ -41,8 +43,11 @@ import 'package:natatorio_app/features/paddle/crear_torneo_page.dart';
 import 'package:natatorio_app/features/paddle/detalle_torneo_page.dart';
 import '../socios/socio_dashboard_page.dart';
 import '../profesores/liquidacion_profesores_page.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 import '../inventario/explorador_movimientos_stock_page.dart';
+import '../inventario/explorador_historial_precios_page.dart';
+import '../clientes/clientes_page.dart';
 import '../asistencias/explorador_asistencias_page.dart';
 import '../admin/auditoria_page.dart';
 import '../admin/panel_riesgo_bajas_page.dart';
@@ -217,7 +222,11 @@ class _DashboardPageState extends State<DashboardPage> {
                       .where(
                         'fecha',
                         isLessThan: Timestamp.fromDate(
-                          DateTime(ahora.year, ahora.month, ahora.day).add(const Duration(days: 1)),
+                          DateTime(
+                            ahora.year,
+                            ahora.month,
+                            ahora.day,
+                          ).add(const Duration(days: 1)),
                         ),
                       )
                       .count()
@@ -283,25 +292,8 @@ class _DashboardPageState extends State<DashboardPage> {
               children: [
                 Expanded(
                   flex: 2,
-                  child: Container(
+                  child: OquaCard(
                     padding: const EdgeInsets.all(28),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: const Color(0xFFCBD5E1),
-                        width: 1.5,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(
-                            0xFF0F172A,
-                          ).withValues(alpha: 0.04),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -309,7 +301,7 @@ class _DashboardPageState extends State<DashboardPage> {
                           children: [
                             Icon(
                               Icons.sports_tennis_rounded,
-                              color: Color(0xFF1E293B),
+                              color: OquaColors.petrol,
                               size: 22,
                             ),
                             SizedBox(width: 10),
@@ -364,15 +356,18 @@ class _DashboardPageState extends State<DashboardPage> {
                                   (doc) => doc.data() as Map<String, dynamic>,
                                 )
                                 .where((r) {
-                                  final int rInicio = r['horaInicio'] ?? 0;
+                                  // 🕐 horaInicio puede ser un double cuando
+                                  // la reserva empieza a media hora (ej.
+                                  // 18.5 = 18:30) — ver paddle_ids.dart.
+                                  final num rInicio =
+                                      (r['horaInicio'] as num?) ?? 0;
                                   return rInicio >= horaActual;
                                 })
                                 .toList();
 
                             turnosFuturos.sort(
-                              (a, b) => (a['horaInicio'] as int).compareTo(
-                                b['horaInicio'] as int,
-                              ),
+                              (a, b) => ((a['horaInicio'] as num?) ?? 0)
+                                  .compareTo((b['horaInicio'] as num?) ?? 0),
                             );
 
                             if (turnosFuturos.isEmpty) {
@@ -401,9 +396,14 @@ class _DashboardPageState extends State<DashboardPage> {
                               ),
                               itemBuilder: (context, index) {
                                 final turno = turnosFuturos[index];
-                                final int inicio = turno['horaInicio'] ?? 0;
-                                final int duracion =
-                                    turno['duracionHoras'] ?? 1;
+                                // 🕐 horaInicio/duracionHoras pueden ser un
+                                // double cuando el turno empieza o dura una
+                                // media hora (ej. 18.5 = 18:30) — ver
+                                // paddle_ids.dart.
+                                final num inicio =
+                                    (turno['horaInicio'] as num?) ?? 0;
+                                final num duracion =
+                                    (turno['duracionHoras'] as num?) ?? 1;
 
                                 return ListTile(
                                   contentPadding: EdgeInsets.zero,
@@ -417,7 +417,7 @@ class _DashboardPageState extends State<DashboardPage> {
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: Text(
-                                      '${inicio.toString().padLeft(2, '0')}:00',
+                                      formatHoraPadel(inicio.toDouble()),
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
                                         fontWeight: FontWeight.bold,
@@ -484,25 +484,8 @@ class _DashboardPageState extends State<DashboardPage> {
                   flex: 1,
                   child: Column(
                     children: [
-                      Container(
+                      OquaCard(
                         padding: const EdgeInsets.all(24),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: const Color(0xFFCBD5E1),
-                            width: 1.5,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(
-                                0xFF0F172A,
-                              ).withValues(alpha: 0.04),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -519,7 +502,7 @@ class _DashboardPageState extends State<DashboardPage> {
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
-                                    color: Color(0xFF0F172A),
+                                    color: OquaColors.textPrimary,
                                   ),
                                 ),
                               ],
@@ -634,8 +617,9 @@ class _DashboardPageState extends State<DashboardPage> {
                       Container(
                         padding: const EdgeInsets.all(24),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1E293B),
+                          gradient: OquaColors.primaryGradient,
                           borderRadius: BorderRadius.circular(16),
+                          boxShadow: OquaColors.cardShadow(opacity: 0.18),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -649,47 +633,23 @@ class _DashboardPageState extends State<DashboardPage> {
                               ),
                             ),
                             const SizedBox(height: 16),
-                            ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.cyanAccent,
-                                foregroundColor: const Color(0xFF0F172A),
-                                minimumSize: const Size.fromHeight(48),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                              ),
+                            OquaButton(
+                              label: 'Abrir Punto de Venta (Caja)',
+                              icon: Icons.point_of_sale_rounded,
+                              accentColor: OquaColors.aqua,
                               onPressed: () => setState(
-                                () => _pantallaActual = const PosCajaPage(),
-                              ),
-                              icon: const Icon(
-                                Icons.point_of_sale_rounded,
-                                size: 18,
-                              ),
-                              label: const Text(
-                                'Abrir Punto de Venta (Caja)',
-                                style: TextStyle(fontWeight: FontWeight.bold),
+                                () => _pantallaActual =
+                                    PosCajaPage(rolUsuario: widget.rolUsuario),
                               ),
                             ),
                             const SizedBox(height: 12),
-                            OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: Colors.white,
-                                minimumSize: const Size.fromHeight(48),
-                                side: const BorderSide(color: Colors.blueGrey),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                              ),
+                            OquaButton(
+                              label: 'Grilla de Canchas',
+                              icon: Icons.calendar_today_rounded,
+                              outlined: true,
+                              accentColor: Colors.white,
                               onPressed: () => setState(
                                 () => _pantallaActual = const CanchasPage(),
-                              ),
-                              icon: const Icon(
-                                Icons.calendar_today_rounded,
-                                size: 16,
-                              ),
-                              label: const Text(
-                                'Grilla de Canchas',
-                                style: TextStyle(fontWeight: FontWeight.bold),
                               ),
                             ),
                           ],
@@ -704,6 +664,13 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
       ),
     );
+    // 🚨 Antes esto usaba flutter_animate (.animate().fadeIn()...) para una
+    // entrada sutil: en el build de PRODUCCIÓN web (dart2js) esa animación
+    // se queda trabada en opacidad baja para siempre (funciona bien en
+    // debug/DDC, pero no en release) — el panel entero quedaba casi
+    // invisible. Ver login_page.dart para el mismo caso y el reemplazo con
+    // TweenAnimationBuilder nativo; acá directamente se sacó la animación
+    // de entrada por ser un panel estático que se arma una sola vez.
   }
 
   Widget _construirVistaTorneos() {
@@ -885,12 +852,14 @@ class _DashboardPageState extends State<DashboardPage> {
           () => _pantallaActual = SocioDetallePage(
             socio: socio,
             onVolver: _mostrarSociosPage,
+            rolUsuario: widget.rolUsuario,
           ),
         ),
         onEditarSocio: (socio) => setState(
           () => _pantallaActual = EditarSocioPage(
             socio: socio,
             onVolver: _mostrarSociosPage,
+            esAdmin: widget.rolUsuario == 'admin',
           ),
         ),
       );
@@ -1003,14 +972,14 @@ class _DashboardPageState extends State<DashboardPage> {
         if (esMovil) {
           return Scaffold(
             key: _scaffoldKey,
-            backgroundColor: AppColors.background,
+            backgroundColor: OquaColors.background,
             appBar: AppBar(
-              backgroundColor: AppColors.navy,
+              backgroundColor: OquaColors.petrol,
               foregroundColor: Colors.white,
               title: const Text('OQUA CLUB'),
             ),
             drawer: Drawer(
-              backgroundColor: AppColors.navy,
+              backgroundColor: OquaColors.petrol,
               child: SafeArea(child: _buildNavColumn()),
             ),
             body: _pantallaActual,
@@ -1019,12 +988,12 @@ class _DashboardPageState extends State<DashboardPage> {
 
         return Scaffold(
           key: _scaffoldKey,
-          backgroundColor: AppColors.background,
+          backgroundColor: OquaColors.background,
           body: Row(
             children: [
               Container(
                 width: 264,
-                color: AppColors.navy,
+                color: OquaColors.petrol,
                 child: _buildNavColumn(),
               ),
               Expanded(child: _pantallaActual),
@@ -1040,517 +1009,523 @@ class _DashboardPageState extends State<DashboardPage> {
   // Drawer en celular, para no mantener dos copias del menú.
   Widget _buildNavColumn() {
     return Column(
-              children: [
-                const SizedBox(height: 28),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(9),
-                        decoration: BoxDecoration(
-                          color: AppColors.teal.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                        ),
-                        child: const Icon(
-                          Icons.pool_rounded,
-                          color: AppColors.tealLight,
-                          size: 22,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'OQUA CLUB',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 16,
-                                letterSpacing: 0.2,
-                              ),
-                            ),
-                            Text(
-                              widget.rolUsuario.toUpperCase(),
-                              style: const TextStyle(
-                                color: AppColors.tealLight,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.6,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+      children: [
+        const SizedBox(height: 28),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: OquaColors.aqua.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(OquaRadius.sm),
                 ),
-                const SizedBox(height: 20),
-                const Divider(color: Color(0xFF1E293B), height: 1),
-
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
-                  child: TextField(
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
-                    decoration: InputDecoration(
-                      hintText: 'Filtrar menú...',
-                      hintStyle: const TextStyle(
-                        color: Color(0xFF64748B),
-                        fontSize: 13,
-                      ),
-                      prefixIcon: const Icon(
-                        Icons.search_rounded,
-                        color: Color(0xFF64748B),
-                        size: 18,
-                      ),
-                      filled: true,
-                      fillColor: Colors.white.withValues(alpha: 0.06),
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                        borderSide: BorderSide.none,
+                child: const Icon(
+                  Icons.pool_rounded,
+                  color: OquaColors.aqua,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'OQUA CLUB',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                        letterSpacing: 0.2,
                       ),
                     ),
-                    onChanged: (val) => setState(() => _filtroMenu = val),
-                  ),
+                    Text(
+                      widget.rolUsuario.toUpperCase(),
+                      style: const TextStyle(
+                        color: OquaColors.aqua,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 6),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        Divider(color: OquaColors.deepTeal.withValues(alpha: 0.5), height: 1),
 
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        if (_coincideFiltro('Inicio'))
-                          _buildMenuItem(
-                            Icons.dashboard_rounded,
-                            'Inicio',
-                            onTap: () => setState(
-                              () => _pantallaActual = _construirPanelInicio(),
-                            ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+          child: TextField(
+            style: const TextStyle(color: Colors.white, fontSize: 13),
+            decoration: InputDecoration(
+              hintText: 'Filtrar menú...',
+              hintStyle: const TextStyle(
+                color: Color(0xFF8FB4BA),
+                fontSize: 13,
+              ),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                color: Color(0xFF8FB4BA),
+                size: 18,
+              ),
+              filled: true,
+              fillColor: Colors.white.withValues(alpha: 0.07),
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(vertical: 12),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(OquaRadius.sm),
+                borderSide: BorderSide.none,
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(OquaRadius.sm),
+                borderSide: const BorderSide(color: OquaColors.aqua),
+              ),
+            ),
+            onChanged: (val) => setState(() => _filtroMenu = val),
+          ),
+        ),
+        const SizedBox(height: 6),
+
+        Expanded(
+          child: SingleChildScrollView(
+            child: Column(
+              children: [
+                if (_coincideFiltro('Inicio'))
+                  _buildMenuItem(
+                    Icons.dashboard_rounded,
+                    'Inicio',
+                    onTap: () => setState(
+                      () => _pantallaActual = _construirPanelInicio(),
+                    ),
+                  ),
+                _buildMenuSectionLabel('Socios & Acceso'),
+                if (_coincideFiltro('Control Acceso'))
+                  _buildMenuItem(
+                    Icons.fingerprint_rounded,
+                    'Control Acceso (Socios)',
+                    onTap: () => setState(
+                      () => _pantallaActual = ControlAccesoPage(
+                        rolUsuario: widget.rolUsuario,
+                      ),
+                    ),
+                  ),
+                if (_coincideFiltro('Socios'))
+                  _buildMenuItem(
+                    Icons.people_alt_rounded,
+                    'Socios',
+                    onTap: _mostrarSociosPage,
+                  ),
+                if (_coincideFiltro('Clientes (No Socios)'))
+                  _buildMenuItem(
+                    Icons.person_outline_rounded,
+                    'Clientes (No Socios)',
+                    onTap: () =>
+                        setState(() => _pantallaActual = const ClientesPage()),
+                  ),
+                if (_coincideFiltro('Mensajería & Avisos'))
+                  _buildMenuItem(
+                    Icons.mark_email_unread_rounded,
+                    'Mensajería & Avisos',
+                    onTap: () => setState(
+                      () => _pantallaActual = MensajeriaPage(
+                        rolUsuario: widget.rolUsuario,
+                      ),
+                    ),
+                  ),
+                _buildMenuSectionLabel('Gimnasio'),
+                if (_coincideFiltro('Clases de Gimnasio'))
+                  _buildMenuItem(
+                    Icons.fitness_center_rounded,
+                    'Clases de Gimnasio',
+                    onTap: () => setState(
+                      () => _pantallaActual = const GestionClasesGimnasioPage(),
+                    ),
+                  ),
+                if (_coincideFiltro('Asignar Rutina'))
+                  _buildMenuItem(
+                    Icons.assignment_rounded,
+                    'Asignar Rutina',
+                    onTap: () => setState(
+                      () => _pantallaActual = const AsignarRutinaPage(),
+                    ),
+                  ),
+                _buildMenuSectionLabel('Natatorio'),
+                if (_coincideFiltro('Andariveles'))
+                  _buildMenuItem(
+                    Icons.pool_rounded,
+                    'Andariveles',
+                    onTap: () => setState(
+                      () => _pantallaActual = const AndarivelesPage(),
+                    ),
+                  ),
+                _buildMenuSectionLabel('Pádel'),
+                if (_coincideFiltro('Canchas & Turnos'))
+                  _buildMenuItem(
+                    Icons.sports_tennis_rounded,
+                    'Canchas & Turnos',
+                    onTap: () =>
+                        setState(() => _pantallaActual = const CanchasPage()),
+                  ),
+                if (_coincideFiltro('Canchas & Tarifas'))
+                  _buildMenuItem(
+                    Icons.tune_rounded,
+                    'Canchas & Tarifas',
+                    onTap: () => setState(
+                      () => _pantallaActual = const ConfiguracionPaddlePage(),
+                    ),
+                  ),
+                if (_coincideFiltro('Explorador Reservas') ||
+                    _coincideFiltro('Comprobantes'))
+                  _buildMenuItem(
+                    Icons.travel_explore_rounded,
+                    'Explorador Reservas',
+                    onTap: () => setState(
+                      () => _pantallaActual = const ExploradorReservasPage(),
+                    ),
+                  ),
+                if (_coincideFiltro('Torneos de Pádel'))
+                  _buildMenuItem(
+                    Icons.emoji_events_rounded,
+                    'Torneos de Pádel',
+                    onTap: () => setState(
+                      () => _pantallaActual = _construirVistaTorneos(),
+                    ),
+                  ),
+                if (_coincideFiltro('Partidos Abiertos'))
+                  _buildMenuItem(
+                    Icons.groups_rounded,
+                    'Partidos Abiertos',
+                    onTap: () => setState(
+                      () => _pantallaActual = const AdminPartidosAbiertosPage(),
+                    ),
+                  ),
+                if (_coincideFiltro('Clases de Pádel'))
+                  _buildMenuItem(
+                    Icons.school_rounded,
+                    'Clases de Pádel',
+                    onTap: () => setState(
+                      () => _pantallaActual = const GestionClasesPadelPage(),
+                    ),
+                  ),
+                if (_coincideFiltro('Turnos Fijos'))
+                  _buildMenuItem(
+                    Icons.event_repeat_rounded,
+                    'Turnos Fijos',
+                    onTap: () => setState(
+                      () => _pantallaActual = const TurnosFijosPadelPage(),
+                    ),
+                  ),
+                if (_coincideFiltro('Reportes BI Pádel'))
+                  _buildMenuItem(
+                    Icons.bar_chart_rounded,
+                    'Reportes BI Pádel',
+                    onTap: () => setState(
+                      () => _pantallaActual = const ReportesBiPadelPage(),
+                    ),
+                  ),
+                if (_coincideFiltro('Pro-Shop (Stock)'))
+                  _buildMenuItem(
+                    Icons.inventory_2_rounded,
+                    'Pro-Shop (Stock)',
+                    onTap: () => setState(
+                      () => _pantallaActual = const InventarioGeneralPage(
+                        filtroInicial: tipoInventarioProShop,
+                      ),
+                    ),
+                  ),
+                if (_coincideFiltro('WhatsApp Pádel'))
+                  _buildMenuItem(
+                    Icons.chat_rounded,
+                    'WhatsApp Pádel',
+                    onTap: () => setState(
+                      () => _pantallaActual = const ConfiguracionFiscalPage(
+                        pestanaInicial: 2,
+                      ),
+                    ),
+                  ),
+                _buildMenuSectionLabel('Buffet & Ventas'),
+                if (_coincideFiltro('Inventario Central'))
+                  _buildMenuItem(
+                    Icons.inventory_2_rounded,
+                    'Inventario Central',
+                    onTap: () => setState(
+                      () => _pantallaActual = const InventarioGeneralPage(),
+                    ),
+                  ),
+                if (_coincideFiltro('Punto de Venta'))
+                  _buildMenuItem(
+                    Icons.point_of_sale_rounded,
+                    'Punto de Venta (Caja)',
+                    onTap: () => setState(
+                      () => _pantallaActual =
+                          PosCajaPage(rolUsuario: widget.rolUsuario),
+                    ),
+                  ),
+                if (_coincideFiltro('Explorador Ventas POS'))
+                  _buildMenuItem(
+                    Icons.analytics_outlined,
+                    'Explorador Ventas POS',
+                    onTap: () => setState(
+                      () => _pantallaActual = const ExploradorVentasPage(),
+                    ),
+                  ),
+                if (_coincideFiltro('Menú del Buffet'))
+                  _buildMenuItem(
+                    Icons.restaurant_menu_rounded,
+                    'Menú del Buffet',
+                    onTap: () => setState(
+                      () => _pantallaActual = const MenuBuffetPage(),
+                    ),
+                  ),
+                if (_coincideFiltro('Monitor de Cocina'))
+                  _buildMenuItem(
+                    Icons.soup_kitchen_rounded,
+                    'Monitor de Cocina',
+                    onTap: () => setState(
+                      () => _pantallaActual = const MonitorCocinaPage(),
+                    ),
+                  ),
+                if (_coincideFiltro('Movimientos de Stock'))
+                  _buildMenuItem(
+                    Icons.swap_vert_rounded,
+                    'Movimientos de Stock',
+                    onTap: () => setState(
+                      () => _pantallaActual =
+                          const ExploradorMovimientosStockPage(),
+                    ),
+                  ),
+                if (_coincideFiltro('Historial de Precios'))
+                  _buildMenuItem(
+                    Icons.price_change_rounded,
+                    'Historial de Precios',
+                    onTap: () => setState(
+                      () => _pantallaActual =
+                          const ExploradorHistorialPreciosPage(),
+                    ),
+                  ),
+                _buildMenuSectionLabel('Profesores'),
+                if (_coincideFiltro('Staff Profesores'))
+                  _buildMenuItem(
+                    Icons.badge_rounded,
+                    'Staff Profesores',
+                    onTap: () => setState(
+                      () => _pantallaActual = ProfesoresPage(
+                        esAdmin: widget.rolUsuario == 'admin',
+                      ),
+                    ),
+                  ),
+                if (_coincideFiltro('Asistencia Profesores'))
+                  _buildMenuItem(
+                    Icons.fact_check_rounded,
+                    'Asistencia Profesores',
+                    onTap: () => setState(
+                      () => _pantallaActual = const NominaDiariaPage(),
+                    ),
+                  ),
+                if (_coincideFiltro('Explorador Asistencias'))
+                  _buildMenuItem(
+                    Icons.history_rounded,
+                    'Explorador Asistencias',
+                    onTap: () => setState(
+                      () => _pantallaActual = const ExploradorAsistenciasPage(),
+                    ),
+                  ),
+                if (_coincideFiltro('Asignar Cronogramas'))
+                  _buildMenuItem(
+                    Icons.edit_calendar_rounded,
+                    'Asignar Cronogramas',
+                    onTap: () => setState(
+                      () => _pantallaActual = const CronogramasPage(),
+                    ),
+                  ),
+
+                if (widget.rolUsuario == 'admin') ...[
+                  _buildMenuSectionLabel('Administración'),
+                  if (_coincideFiltro('Sitio Web'))
+                    _buildMenuItem(
+                      Icons.language_rounded,
+                      'Sitio Web',
+                      onTap: () => setState(
+                        () => _pantallaActual = const SitioWebPage(),
+                      ),
+                    ),
+                  if (_coincideFiltro('Compras & Proveedores'))
+                    _buildMenuItem(
+                      Icons.local_shipping_rounded,
+                      'Compras & Proveedores',
+                      onTap: () => setState(
+                        () => _pantallaActual = const ProveedoresComprasPage(),
+                      ),
+                    ),
+                  if (_coincideFiltro('Liquidación Profesores') ||
+                      _coincideFiltro('Liquidacion Profesores') ||
+                      _coincideFiltro('Honorarios'))
+                    _buildMenuItem(
+                      Icons.calculate_rounded,
+                      'Liquidación Profesores',
+                      onTap: () => setState(
+                        () => _pantallaActual =
+                            const LiquidacionesProfesoresPage(),
+                      ),
+                    ),
+                  if (_coincideFiltro('Tesorería'))
+                    _buildMenuItem(
+                      Icons.monetization_on_rounded,
+                      'Tesorería',
+                      onTap: () => setState(
+                        () => _pantallaActual = TesoreriaPage(
+                          rolUsuario: widget.rolUsuario,
+                        ),
+                      ),
+                    ),
+                  if (_coincideFiltro('Liquidación de Cuotas'))
+                    _buildMenuItem(
+                      Icons.receipt_long_rounded,
+                      'Liquidación de Cuotas',
+                      onTap: () => setState(
+                        () => _pantallaActual = const LiquidacionCuotasPage(),
+                      ),
+                    ),
+                  if (_coincideFiltro('Libros IVA & Fiscal'))
+                    _buildMenuItem(
+                      Icons.receipt_long_rounded,
+                      'Libros IVA & Fiscal',
+                      onTap: () => setState(
+                        () => _pantallaActual = const TesoreriaLibrosIvaPage(),
+                      ),
+                    ),
+                  if (_coincideFiltro('Reportes Generales'))
+                    _buildMenuItem(
+                      Icons.bar_chart_rounded,
+                      'Reportes Generales (BI)',
+                      onTap: () => setState(
+                        () => _pantallaActual = const ReportesBiPage(),
+                      ),
+                    ),
+                  if (_coincideFiltro('Configurar Tarifas'))
+                    _buildMenuItem(
+                      Icons.price_change_rounded,
+                      'Configurar Tarifas',
+                      onTap: () =>
+                          setState(() => _pantallaActual = const TarifasPage()),
+                    ),
+                  if (_coincideFiltro('Promociones de Ingreso'))
+                    _buildMenuItem(
+                      Icons.celebration_rounded,
+                      'Promociones de Ingreso',
+                      onTap: () => setState(
+                        () => _pantallaActual = const PromocionesIngresoPage(),
+                      ),
+                    ),
+                  if (_coincideFiltro('Usuarios'))
+                    _buildMenuItem(
+                      Icons.admin_panel_settings_rounded,
+                      'Usuarios',
+                      onTap: () => setState(
+                        () => _pantallaActual = const UsuariosPage(),
+                      ),
+                    ),
+                  if (_coincideFiltro('Auditoría'))
+                    _buildMenuItem(
+                      Icons.fact_check_outlined,
+                      'Auditoría',
+                      onTap: () => setState(
+                        () => _pantallaActual = const AuditoriaPage(),
+                      ),
+                    ),
+                  if (_coincideFiltro('Riesgo de Bajas') ||
+                      _coincideFiltro('Churn'))
+                    _buildMenuItem(
+                      Icons.trending_down_rounded,
+                      'Riesgo de Bajas',
+                      onTap: () => setState(
+                        () => _pantallaActual = const PanelRiesgoBajasPage(),
+                      ),
+                    ),
+                  if (_coincideFiltro('Configuración') ||
+                      _coincideFiltro('Ajustes') ||
+                      _coincideFiltro('Paddle') ||
+                      _coincideFiltro('Fiscales'))
+                    Theme(
+                      data: Theme.of(
+                        context,
+                      ).copyWith(dividerColor: Colors.transparent),
+                      child: ExpansionTile(
+                        leading: const Icon(
+                          Icons.settings_suggest_rounded,
+                          color: Colors.blueGrey,
+                        ),
+                        title: const Text(
+                          'Configuración',
+                          style: TextStyle(
+                            color: Colors.blueGrey,
+                            fontSize: 14,
                           ),
-                        _buildMenuSectionLabel('Socios & Acceso'),
-                        if (_coincideFiltro('Control Acceso'))
-                          _buildMenuItem(
-                            Icons.fingerprint_rounded,
-                            'Control Acceso (Socios)',
-                            onTap: () => setState(
-                              () => _pantallaActual = ControlAccesoPage(
-                                rolUsuario: widget.rolUsuario,
-                              ),
-                            ),
-                          ),
-                        if (_coincideFiltro('Socios'))
-                          _buildMenuItem(
-                            Icons.people_alt_rounded,
-                            'Socios',
-                            onTap: _mostrarSociosPage,
-                          ),
-                        if (_coincideFiltro('Mensajería & Avisos'))
-                          _buildMenuItem(
-                            Icons.mark_email_unread_rounded,
-                            'Mensajería & Avisos',
-                            onTap: () => setState(
-                              () => _pantallaActual = MensajeriaPage(
-                                rolUsuario: widget.rolUsuario,
-                              ),
-                            ),
-                          ),
-                        _buildMenuSectionLabel('Gimnasio'),
-                        if (_coincideFiltro('Clases de Gimnasio'))
-                          _buildMenuItem(
-                            Icons.fitness_center_rounded,
-                            'Clases de Gimnasio',
-                            onTap: () => setState(
-                              () => _pantallaActual =
-                                  const GestionClasesGimnasioPage(),
-                            ),
-                          ),
-                        if (_coincideFiltro('Asignar Rutina'))
-                          _buildMenuItem(
-                            Icons.assignment_rounded,
-                            'Asignar Rutina',
-                            onTap: () => setState(
-                              () => _pantallaActual = const AsignarRutinaPage(),
-                            ),
-                          ),
-                        _buildMenuSectionLabel('Natatorio'),
-                        if (_coincideFiltro('Andariveles'))
-                          _buildMenuItem(
-                            Icons.pool_rounded,
-                            'Andariveles',
-                            onTap: () => setState(
-                              () => _pantallaActual = const AndarivelesPage(),
-                            ),
-                          ),
-                        _buildMenuSectionLabel('Pádel'),
-                        if (_coincideFiltro('Canchas & Turnos'))
-                          _buildMenuItem(
-                            Icons.sports_tennis_rounded,
-                            'Canchas & Turnos',
-                            onTap: () => setState(
-                              () => _pantallaActual = const CanchasPage(),
-                            ),
-                          ),
-                        if (_coincideFiltro('Canchas & Tarifas'))
+                        ),
+                        iconColor: Colors.blueGrey,
+                        collapsedIconColor: Colors.blueGrey,
+                        childrenPadding: const EdgeInsets.only(left: 12.0),
+                        children: [
                           _buildMenuItem(
                             Icons.tune_rounded,
-                            'Canchas & Tarifas',
+                            'Ajustes del Sistema',
+                            onTap: () => setState(
+                              () => _pantallaActual = const ConfiguracionPage(),
+                            ),
+                          ),
+                          _buildMenuItem(
+                            Icons.sports_tennis_rounded,
+                            'Ajustes de Paddle',
                             onTap: () => setState(
                               () => _pantallaActual =
                                   const ConfiguracionPaddlePage(),
                             ),
                           ),
-                        if (_coincideFiltro('Explorador Reservas') ||
-                            _coincideFiltro('Comprobantes'))
                           _buildMenuItem(
-                            Icons.travel_explore_rounded,
-                            'Explorador Reservas',
+                            Icons.receipt_long_rounded,
+                            'Parámetros Fiscales & MP',
                             onTap: () => setState(
                               () => _pantallaActual =
-                                  const ExploradorReservasPage(),
+                                  const ConfiguracionFiscalPage(),
                             ),
                           ),
-                        if (_coincideFiltro('Torneos de Pádel'))
-                          _buildMenuItem(
-                            Icons.emoji_events_rounded,
-                            'Torneos de Pádel',
-                            onTap: () => setState(
-                              () => _pantallaActual = _construirVistaTorneos(),
-                            ),
-                          ),
-                        if (_coincideFiltro('Partidos Abiertos'))
-                          _buildMenuItem(
-                            Icons.groups_rounded,
-                            'Partidos Abiertos',
-                            onTap: () => setState(
-                              () => _pantallaActual =
-                                  const AdminPartidosAbiertosPage(),
-                            ),
-                          ),
-                        if (_coincideFiltro('Clases de Pádel'))
-                          _buildMenuItem(
-                            Icons.school_rounded,
-                            'Clases de Pádel',
-                            onTap: () => setState(
-                              () => _pantallaActual =
-                                  const GestionClasesPadelPage(),
-                            ),
-                          ),
-                        if (_coincideFiltro('Turnos Fijos'))
-                          _buildMenuItem(
-                            Icons.event_repeat_rounded,
-                            'Turnos Fijos',
-                            onTap: () => setState(
-                              () => _pantallaActual =
-                                  const TurnosFijosPadelPage(),
-                            ),
-                          ),
-                        if (_coincideFiltro('Reportes BI Pádel'))
-                          _buildMenuItem(
-                            Icons.bar_chart_rounded,
-                            'Reportes BI Pádel',
-                            onTap: () => setState(
-                              () => _pantallaActual =
-                                  const ReportesBiPadelPage(),
-                            ),
-                          ),
-                        if (_coincideFiltro('Pro-Shop (Stock)'))
-                          _buildMenuItem(
-                            Icons.inventory_2_rounded,
-                            'Pro-Shop (Stock)',
-                            onTap: () => setState(
-                              () => _pantallaActual = const InventarioGeneralPage(
-                                filtroInicial: tipoInventarioProShop,
-                              ),
-                            ),
-                          ),
-                        if (_coincideFiltro('WhatsApp Pádel'))
-                          _buildMenuItem(
-                            Icons.chat_rounded,
-                            'WhatsApp Pádel',
-                            onTap: () => setState(
-                              () => _pantallaActual = const ConfiguracionFiscalPage(
-                                pestanaInicial: 2,
-                              ),
-                            ),
-                          ),
-                        _buildMenuSectionLabel('Buffet & Ventas'),
-                        if (_coincideFiltro('Inventario Central'))
-                          _buildMenuItem(
-                            Icons.inventory_2_rounded,
-                            'Inventario Central',
-                            onTap: () => setState(
-                              () => _pantallaActual =
-                                  const InventarioGeneralPage(),
-                            ),
-                          ),
-                        if (_coincideFiltro('Punto de Venta'))
-                          _buildMenuItem(
-                            Icons.point_of_sale_rounded,
-                            'Punto de Venta (Caja)',
-                            onTap: () => setState(
-                              () => _pantallaActual = const PosCajaPage(),
-                            ),
-                          ),
-                        if (_coincideFiltro('Explorador Ventas POS'))
-                          _buildMenuItem(
-                            Icons.analytics_outlined,
-                            'Explorador Ventas POS',
-                            onTap: () => setState(
-                              () => _pantallaActual =
-                                  const ExploradorVentasPage(),
-                            ),
-                          ),
-                        if (_coincideFiltro('Menú del Buffet'))
-                          _buildMenuItem(
-                            Icons.restaurant_menu_rounded,
-                            'Menú del Buffet',
-                            onTap: () => setState(
-                              () => _pantallaActual = const MenuBuffetPage(),
-                            ),
-                          ),
-                        if (_coincideFiltro('Monitor de Cocina'))
-                          _buildMenuItem(
-                            Icons.soup_kitchen_rounded,
-                            'Monitor de Cocina',
-                            onTap: () => setState(
-                              () => _pantallaActual = const MonitorCocinaPage(),
-                            ),
-                          ),
-                        if (_coincideFiltro('Movimientos de Stock'))
-                          _buildMenuItem(
-                            Icons.swap_vert_rounded,
-                            'Movimientos de Stock',
-                            onTap: () => setState(
-                              () => _pantallaActual =
-                                  const ExploradorMovimientosStockPage(),
-                            ),
-                          ),
-                        _buildMenuSectionLabel('Profesores'),
-                        if (_coincideFiltro('Staff Profesores'))
-                          _buildMenuItem(
-                            Icons.badge_rounded,
-                            'Staff Profesores',
-                            onTap: () => setState(
-                              () => _pantallaActual = ProfesoresPage(
-                                esAdmin: widget.rolUsuario == 'admin',
-                              ),
-                            ),
-                          ),
-                        if (_coincideFiltro('Asistencia Profesores'))
-                          _buildMenuItem(
-                            Icons.fact_check_rounded,
-                            'Asistencia Profesores',
-                            onTap: () => setState(
-                              () => _pantallaActual = const NominaDiariaPage(),
-                            ),
-                          ),
-                        if (_coincideFiltro('Explorador Asistencias'))
-                          _buildMenuItem(
-                            Icons.history_rounded,
-                            'Explorador Asistencias',
-                            onTap: () => setState(
-                              () => _pantallaActual =
-                                  const ExploradorAsistenciasPage(),
-                            ),
-                          ),
-                        if (_coincideFiltro('Asignar Cronogramas'))
-                          _buildMenuItem(
-                            Icons.edit_calendar_rounded,
-                            'Asignar Cronogramas',
-                            onTap: () => setState(
-                              () => _pantallaActual = const CronogramasPage(),
-                            ),
-                          ),
-
-                        if (widget.rolUsuario == 'admin') ...[
-                          _buildMenuSectionLabel('Administración'),
-                          if (_coincideFiltro('Sitio Web'))
-                            _buildMenuItem(
-                              Icons.language_rounded,
-                              'Sitio Web',
-                              onTap: () => setState(
-                                () => _pantallaActual = const SitioWebPage(),
-                              ),
-                            ),
-                          if (_coincideFiltro('Compras & Proveedores'))
-                            _buildMenuItem(
-                              Icons.local_shipping_rounded,
-                              'Compras & Proveedores',
-                              onTap: () => setState(
-                                () => _pantallaActual =
-                                    const ProveedoresComprasPage(),
-                              ),
-                            ),
-                          if (_coincideFiltro('Liquidación Profesores') ||
-                              _coincideFiltro('Liquidacion Profesores') ||
-                              _coincideFiltro('Honorarios'))
-                            _buildMenuItem(
-                              Icons.calculate_rounded,
-                              'Liquidación Profesores',
-                              onTap: () => setState(
-                                () => _pantallaActual =
-                                    const LiquidacionesProfesoresPage(),
-                              ),
-                            ),
-                          if (_coincideFiltro('Tesorería'))
-                            _buildMenuItem(
-                              Icons.monetization_on_rounded,
-                              'Tesorería',
-                              onTap: () => setState(
-                                () => _pantallaActual = TesoreriaPage(
-                                  rolUsuario: widget.rolUsuario,
-                                ),
-                              ),
-                            ),
-                          if (_coincideFiltro('Liquidación de Cuotas'))
-                            _buildMenuItem(
-                              Icons.receipt_long_rounded,
-                              'Liquidación de Cuotas',
-                              onTap: () => setState(
-                                () => _pantallaActual =
-                                    const LiquidacionCuotasPage(),
-                              ),
-                            ),
-                          if (_coincideFiltro('Libros IVA & Fiscal'))
-                            _buildMenuItem(
-                              Icons.receipt_long_rounded,
-                              'Libros IVA & Fiscal',
-                              onTap: () => setState(
-                                () => _pantallaActual =
-                                    const TesoreriaLibrosIvaPage(),
-                              ),
-                            ),
-                          if (_coincideFiltro('Reportes Generales'))
-                            _buildMenuItem(
-                              Icons.bar_chart_rounded,
-                              'Reportes Generales (BI)',
-                              onTap: () => setState(
-                                () => _pantallaActual = const ReportesBiPage(),
-                              ),
-                            ),
-                          if (_coincideFiltro('Configurar Tarifas'))
-                            _buildMenuItem(
-                              Icons.price_change_rounded,
-                              'Configurar Tarifas',
-                              onTap: () => setState(
-                                () => _pantallaActual = const TarifasPage(),
-                              ),
-                            ),
-                          if (_coincideFiltro('Usuarios'))
-                            _buildMenuItem(
-                              Icons.admin_panel_settings_rounded,
-                              'Usuarios',
-                              onTap: () => setState(
-                                () => _pantallaActual = const UsuariosPage(),
-                              ),
-                            ),
-                          if (_coincideFiltro('Auditoría'))
-                            _buildMenuItem(
-                              Icons.fact_check_outlined,
-                              'Auditoría',
-                              onTap: () => setState(
-                                () => _pantallaActual = const AuditoriaPage(),
-                              ),
-                            ),
-                          if (_coincideFiltro('Riesgo de Bajas') ||
-                              _coincideFiltro('Churn'))
-                            _buildMenuItem(
-                              Icons.trending_down_rounded,
-                              'Riesgo de Bajas',
-                              onTap: () => setState(
-                                () => _pantallaActual = const PanelRiesgoBajasPage(),
-                              ),
-                            ),
-                          if (_coincideFiltro('Configuración') ||
-                              _coincideFiltro('Ajustes') ||
-                              _coincideFiltro('Paddle') ||
-                              _coincideFiltro('Fiscales'))
-                            Theme(
-                              data: Theme.of(
-                                context,
-                              ).copyWith(dividerColor: Colors.transparent),
-                              child: ExpansionTile(
-                                leading: const Icon(
-                                  Icons.settings_suggest_rounded,
-                                  color: Colors.blueGrey,
-                                ),
-                                title: const Text(
-                                  'Configuración',
-                                  style: TextStyle(
-                                    color: Colors.blueGrey,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                                iconColor: Colors.blueGrey,
-                                collapsedIconColor: Colors.blueGrey,
-                                childrenPadding: const EdgeInsets.only(
-                                  left: 12.0,
-                                ),
-                                children: [
-                                  _buildMenuItem(
-                                    Icons.tune_rounded,
-                                    'Ajustes del Sistema',
-                                    onTap: () => setState(
-                                      () => _pantallaActual =
-                                          const ConfiguracionPage(),
-                                    ),
-                                  ),
-                                  _buildMenuItem(
-                                    Icons.sports_tennis_rounded,
-                                    'Ajustes de Paddle',
-                                    onTap: () => setState(
-                                      () => _pantallaActual =
-                                          const ConfiguracionPaddlePage(),
-                                    ),
-                                  ),
-                                  _buildMenuItem(
-                                    Icons.receipt_long_rounded,
-                                    'Parámetros Fiscales & MP',
-                                    onTap: () => setState(
-                                      () => _pantallaActual =
-                                          const ConfiguracionFiscalPage(),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                ),
+                ],
+              ],
+            ),
+          ),
+        ),
 
-                const Divider(color: Color(0xFF1E293B), height: 1),
-                ListTile(
-                  leading: Icon(
-                    Icons.logout_rounded,
-                    color: Colors.red.shade300,
-                  ),
-                  title: Text(
-                    'Cerrar Sesión',
-                    style: TextStyle(
-                      color: Colors.red.shade300,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13.5,
-                    ),
-                  ),
-                  onTap: () async {
-                    await AuthService().cerrarSesion();
-                    if (mounted) {
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const LoginPage(),
-                        ),
-                      );
-                    }
-                  },
-                ),
-                const SizedBox(height: 12),
+        Divider(color: OquaColors.deepTeal.withValues(alpha: 0.5), height: 1),
+        ListTile(
+          leading: Icon(Icons.logout_rounded, color: Colors.red.shade300),
+          title: Text(
+            'Cerrar Sesión',
+            style: TextStyle(
+              color: Colors.red.shade300,
+              fontWeight: FontWeight.w600,
+              fontSize: 13.5,
+            ),
+          ),
+          onTap: () async {
+            await AuthService().cerrarSesion();
+            if (mounted) {
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (context) => const LoginPage()),
+              );
+            }
+          },
+        ),
+        const SizedBox(height: 12),
       ],
     );
   }
@@ -1564,9 +1539,10 @@ class _DashboardPageState extends State<DashboardPage> {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        borderRadius: BorderRadius.circular(OquaRadius.sm),
         child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
+          borderRadius: BorderRadius.circular(OquaRadius.sm),
+          mouseCursor: SystemMouseCursors.click,
           // 📱 En celular el menú vive dentro de un Drawer: además de
           // cambiar de pantalla, hay que cerrarlo (no-op si no hay Drawer
           // abierto, como en escritorio).
@@ -1574,22 +1550,19 @@ class _DashboardPageState extends State<DashboardPage> {
             onTap();
             _scaffoldKey.currentState?.closeDrawer();
           },
-          hoverColor: Colors.white.withValues(alpha: 0.06),
-          splashColor: AppColors.teal.withValues(alpha: 0.25),
+          hoverColor: OquaColors.aqua.withValues(alpha: 0.10),
+          splashColor: OquaColors.aqua.withValues(alpha: 0.25),
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 11,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
             child: Row(
               children: [
-                Icon(icon, color: const Color(0xFF94A3B8), size: 19),
+                Icon(icon, color: const Color(0xFF8FB4BA), size: 19),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Text(
                     title,
                     style: const TextStyle(
-                      color: Color(0xFFCBD5E1),
+                      color: Color(0xFFDCEEF0),
                       fontSize: 13.5,
                       fontWeight: FontWeight.w500,
                     ),
@@ -1612,7 +1585,7 @@ class _DashboardPageState extends State<DashboardPage> {
       child: Text(
         label.toUpperCase(),
         style: const TextStyle(
-          color: Color(0xFF64748B),
+          color: Color(0xFF6FA3AA),
           fontSize: 10.5,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.8,
@@ -1624,9 +1597,8 @@ class _DashboardPageState extends State<DashboardPage> {
   // 🎨 Rediseño visual: antes cada card tenía su propio fondo pastel
   // (azul/verde/violeta/naranja) sin relación entre sí — un mosaico de
   // colores random en vez de una jerarquía visual. Ahora todas comparten la
-  // misma superficie blanca + borde sutil de AppColors.line, y el color
-  // "temático" queda sólo en el chip del ícono — más cohesivo, y consistente
-  // con el resto del rediseño (POS, Control de Acceso).
+  // misma superficie blanca + borde sutil tintado con la marca (OquaCard), y
+  // el color "temático" queda sólo en el chip del ícono — más cohesivo.
   Widget _buildMetricCard(
     String title,
     String value,
@@ -1635,7 +1607,12 @@ class _DashboardPageState extends State<DashboardPage> {
     Color? backgroundColorIgnorado,
   ]) {
     return Expanded(
-      child: MetricCard(label: title, value: value, icon: icon, accent: color),
+      child: OquaMetricCard(
+        label: title,
+        value: value,
+        icon: icon,
+        accent: color,
+      ),
     );
   }
 }

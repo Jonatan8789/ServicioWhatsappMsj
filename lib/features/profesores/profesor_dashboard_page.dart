@@ -7,6 +7,7 @@ import '../auth/login_page.dart';
 import '../gimnasio/asignar_rutina_page.dart';
 import '../gimnasio/gestion_clases_gimnasio_page.dart';
 import '../../shared/connectivity_banner.dart';
+import '../../theme/oqua_colors.dart';
 
 /// Portal móvil de autoservicio para profesores — antes no existía ningún
 /// login funcional para este rol (ver login_page.dart / main.dart): un
@@ -31,7 +32,6 @@ class ProfesorDashboardPage extends StatefulWidget {
 
 class _ProfesorDashboardPageState extends State<ProfesorDashboardPage> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  static const Color primaryColor = Color(0xFF0A3B43);
 
   bool _fichando = false;
   final Map<String, String> _cacheHorarios = {};
@@ -126,11 +126,9 @@ class _ProfesorDashboardPageState extends State<ProfesorDashboardPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: Text('Hola, ${widget.profesorData['nombre'] ?? 'Profe'}'),
-        backgroundColor: primaryColor,
-        foregroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.logout),
@@ -236,7 +234,7 @@ class _ProfesorDashboardPageState extends State<ProfesorDashboardPage> {
           width: double.infinity,
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: primaryColor,
+            color: OquaColors.petrol,
             borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
@@ -254,9 +252,9 @@ class _ProfesorDashboardPageState extends State<ProfesorDashboardPage> {
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: proximaEsEntrada
-                        ? Colors.tealAccent
-                        : Colors.orangeAccent,
-                    foregroundColor: const Color(0xFF0F172A),
+                        ? OquaColors.aqua
+                        : OquaColors.warning,
+                    foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -306,7 +304,7 @@ class _ProfesorDashboardPageState extends State<ProfesorDashboardPage> {
         if (docs.isEmpty) {
           return const Text(
             'No tenés horarios asignados todavía.',
-            style: TextStyle(color: Colors.grey),
+            style: TextStyle(color: OquaColors.textSecondary),
           );
         }
 
@@ -320,7 +318,7 @@ class _ProfesorDashboardPageState extends State<ProfesorDashboardPage> {
             return Card(
               margin: const EdgeInsets.only(bottom: 10),
               child: ListTile(
-                leading: const Icon(Icons.schedule_rounded, color: primaryColor),
+                leading: const Icon(Icons.schedule_rounded, color: OquaColors.petrol),
                 title: Text(
                   deporte,
                   style: const TextStyle(fontWeight: FontWeight.bold),
@@ -375,9 +373,9 @@ class _ProfesorDashboardPageState extends State<ProfesorDashboardPage> {
               width: double.infinity,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: OquaColors.surface,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: OquaColors.surfaceBorder),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -391,7 +389,7 @@ class _ProfesorDashboardPageState extends State<ProfesorDashboardPage> {
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      color: primaryColor,
+                      color: OquaColors.petrol,
                     ),
                   ),
                 ],
@@ -401,7 +399,7 @@ class _ProfesorDashboardPageState extends State<ProfesorDashboardPage> {
             if (docs.isEmpty)
               const Text(
                 'Sin sesiones registradas este mes todavía.',
-                style: TextStyle(color: Colors.grey),
+                style: TextStyle(color: OquaColors.textSecondary),
               )
             else
               ...docs.map((doc) {
@@ -413,7 +411,7 @@ class _ProfesorDashboardPageState extends State<ProfesorDashboardPage> {
                   dense: true,
                   leading: const Icon(
                     Icons.check_circle_outline,
-                    color: Colors.green,
+                    color: OquaColors.success,
                   ),
                   title: Text(DateFormat('dd/MM/yyyy').format(fecha)),
                   subtitle: Text(data['actividad'] ?? 'Natatorio'),

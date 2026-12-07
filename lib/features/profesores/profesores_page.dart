@@ -3,6 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'profesor_model.dart';
 import 'alumnos_por_profesor_view.dart';
 import 'reporte_horas_profesores_page.dart'; // 👈 Import del reporte de horas y liquidación
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class ProfesoresPage extends StatefulWidget {
   final bool esAdmin;
@@ -173,7 +175,7 @@ class _ProfesoresPageState extends State<ProfesoresPage> {
         );
       }
       return Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
+        backgroundColor: OquaColors.background,
         body: Padding(
           padding: const EdgeInsets.all(32.0),
           child: AlumnosPorProfesorView(profesor: _profesorSeleccionado!),
@@ -183,7 +185,7 @@ class _ProfesoresPageState extends State<ProfesoresPage> {
 
     // VISTA PARA ADMINISTRADORES
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       body: LayoutBuilder(
         builder: (context, constraints) {
           // 📱 Por debajo de este ancho el formulario de alta y la nómina del
@@ -277,31 +279,21 @@ class _ProfesoresPageState extends State<ProfesoresPage> {
           style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.bold,
-            color: Color(0xFF0F172A),
+            color: OquaColors.textPrimary,
           ),
         ),
         Text(
           'Administrá la nómina docente, asignaciones y liquidaciones de horas.',
-          style: TextStyle(color: Colors.grey),
+          style: TextStyle(color: OquaColors.textSecondary),
         ),
       ],
     );
 
-    final boton = ElevatedButton.icon(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF0F172A),
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-        ),
-      ),
+    final boton = OquaButton(
+      label: 'Reporte y Liquidación de Horas',
+      icon: Icons.assessment_rounded,
+      expand: false,
       onPressed: _abrirReporteLiquidacionHoras,
-      icon: const Icon(Icons.assessment_rounded, color: Colors.tealAccent),
-      label: const Text(
-        'Reporte y Liquidación de Horas',
-        style: TextStyle(fontWeight: FontWeight.bold),
-      ),
     );
 
     if (esMovil) {
@@ -318,13 +310,8 @@ class _ProfesoresPageState extends State<ProfesoresPage> {
   }
 
   Widget _buildFormularioProfesor() {
-    return Container(
+    return OquaCard(
       padding: const EdgeInsets.all(32),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
       child: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -338,7 +325,7 @@ class _ProfesoresPageState extends State<ProfesoresPage> {
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF0F172A),
+                  color: OquaColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 24),
@@ -380,7 +367,7 @@ class _ProfesoresPageState extends State<ProfesoresPage> {
                 'Especialidades / Clases:',
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF334155),
+                  color: OquaColors.textSecondary,
                 ),
               ),
               const SizedBox(height: 8),
@@ -420,17 +407,11 @@ class _ProfesoresPageState extends State<ProfesoresPage> {
                     const SizedBox(width: 12),
                   ],
                   Expanded(
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0F172A),
-                        foregroundColor: Colors.white,
-                      ),
+                    child: OquaButton(
+                      label: _idProfesorEditando == null
+                          ? 'Dar de Alta'
+                          : 'Guardar Cambios',
                       onPressed: _guardarProfesor,
-                      child: Text(
-                        _idProfesorEditando == null
-                            ? 'Dar de Alta'
-                            : 'Guardar Cambios',
-                      ),
                     ),
                   ),
                 ],
@@ -443,23 +424,22 @@ class _ProfesoresPageState extends State<ProfesoresPage> {
   }
 
   Widget _buildNominaStaff() {
-    return Container(
+    return OquaCard(
       padding: const EdgeInsets.all(32),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
             'Nómina del Staff de Profesores',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: OquaColors.textPrimary,
+            ),
           ),
           const Text(
             'Toca un profesor para gestionar sus alumnos.',
-            style: TextStyle(color: Colors.grey, fontSize: 13),
+            style: TextStyle(color: OquaColors.textSecondary, fontSize: 13),
           ),
           const SizedBox(height: 20),
           Expanded(
@@ -476,7 +456,7 @@ class _ProfesoresPageState extends State<ProfesoresPage> {
                 return ListView.separated(
                   itemCount: docs.length,
                   separatorBuilder: (_, _) =>
-                      const Divider(color: Color(0xFFF1F5F9)),
+                      Divider(color: OquaColors.surfaceBorder),
                   itemBuilder: (context, index) {
                     final profe = ProfesorModel.fromFirestore(
                       docs[index].id,
@@ -487,13 +467,17 @@ class _ProfesoresPageState extends State<ProfesoresPage> {
 
                     return ListTile(
                       selected: esSeleccionado,
-                      selectedTileColor: Colors.blue.withValues(alpha: 0.05),
+                      selectedTileColor: OquaColors.mint,
                       title: Text(
                         profe.nombre,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: OquaColors.textPrimary,
+                        ),
                       ),
                       subtitle: Text(
                         'Especialidades: ${profe.especialidades.join(", ")} • Tel: ${profe.telefono}',
+                        style: const TextStyle(color: OquaColors.textSecondary),
                       ),
                       onTap: () {
                         setState(() {
@@ -503,7 +487,7 @@ class _ProfesoresPageState extends State<ProfesoresPage> {
                       trailing: IconButton(
                         icon: const Icon(
                           Icons.edit_rounded,
-                          color: Colors.blueGrey,
+                          color: OquaColors.petrol,
                         ),
                         onPressed: () => _prepararEdicion(profe),
                       ),

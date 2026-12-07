@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'profesor_model.dart';
 import 'cronograma_model.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class CronogramasPage extends StatefulWidget {
   const CronogramasPage({super.key});
@@ -154,7 +156,7 @@ class _CronogramasPageState extends State<CronogramasPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       body: LayoutBuilder(
         builder: (context, constraints) {
           // 📱 Por debajo de este ancho el formulario de asignación y la
@@ -200,13 +202,8 @@ class _CronogramasPageState extends State<CronogramasPage> {
   }
 
   Widget _buildFormularioCronograma() {
-    return Container(
+    return OquaCard(
       padding: const EdgeInsets.all(32),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
       child: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -219,14 +216,14 @@ class _CronogramasPageState extends State<CronogramasPage> {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF0F172A),
+                  color: OquaColors.textPrimary,
                 ),
               ),
               if (_errorMensaje != null) ...[
                 const SizedBox(height: 12),
                 Text(
                   _errorMensaje!,
-                  style: const TextStyle(color: Colors.red, fontSize: 12),
+                  style: const TextStyle(color: OquaColors.danger, fontSize: 12),
                 ),
               ],
               const SizedBox(height: 24),
@@ -240,7 +237,7 @@ class _CronogramasPageState extends State<CronogramasPage> {
                   if (snapshot.hasError) {
                     return Text(
                       'Error: ${snapshot.error}',
-                      style: const TextStyle(color: Colors.red),
+                      style: const TextStyle(color: OquaColors.danger),
                     );
                   }
 
@@ -280,7 +277,7 @@ class _CronogramasPageState extends State<CronogramasPage> {
                   if (listaProfes.isEmpty) {
                     return const Text(
                       'No hay profesores registrados o activos.',
-                      style: TextStyle(color: Colors.orange),
+                      style: TextStyle(color: OquaColors.warning),
                     );
                   }
 
@@ -359,7 +356,7 @@ class _CronogramasPageState extends State<CronogramasPage> {
                 'Días de dictado:',
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF334155),
+                  color: OquaColors.textSecondary,
                 ),
               ),
               const SizedBox(height: 8),
@@ -371,12 +368,12 @@ class _CronogramasPageState extends State<CronogramasPage> {
                   return FilterChip(
                     label: Text(dia),
                     selected: seleccionado,
-                    selectedColor: Colors.teal.withValues(alpha: 0.15),
-                    checkmarkColor: Colors.teal,
+                    selectedColor: OquaColors.aqua.withValues(alpha: 0.15),
+                    checkmarkColor: OquaColors.aqua,
                     labelStyle: TextStyle(
                       color: seleccionado
-                          ? Colors.teal.shade800
-                          : Colors.black87,
+                          ? OquaColors.petrol
+                          : OquaColors.textPrimary,
                       fontWeight: seleccionado
                           ? FontWeight.bold
                           : FontWeight.normal,
@@ -395,20 +392,9 @@ class _CronogramasPageState extends State<CronogramasPage> {
               ),
               const SizedBox(height: 32),
 
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0F172A),
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(52),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                icon: const Icon(Icons.calendar_today_rounded, size: 18),
-                label: const Text(
-                  'Vincular Horario',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
+              OquaButton(
+                label: 'Vincular Horario',
+                icon: Icons.calendar_today_rounded,
                 onPressed: _guardarCronograma,
               ),
             ],
@@ -419,13 +405,8 @@ class _CronogramasPageState extends State<CronogramasPage> {
   }
 
   Widget _buildGrillaCronograma() {
-    return Container(
+    return OquaCard(
       padding: const EdgeInsets.all(32),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -434,7 +415,7 @@ class _CronogramasPageState extends State<CronogramasPage> {
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: Color(0xFF0F172A),
+              color: OquaColors.textPrimary,
             ),
           ),
           const SizedBox(height: 24),
@@ -453,7 +434,7 @@ class _CronogramasPageState extends State<CronogramasPage> {
                   return const Center(
                     child: Text(
                       'No hay grillas de horarios asignadas todavía.',
-                      style: TextStyle(color: Colors.grey),
+                      style: TextStyle(color: OquaColors.textSecondary),
                     ),
                   );
                 }
@@ -461,7 +442,7 @@ class _CronogramasPageState extends State<CronogramasPage> {
                 return ListView.separated(
                   itemCount: docs.length,
                   separatorBuilder: (_, _) =>
-                      const Divider(color: Color(0xFFF1F5F9)),
+                      Divider(color: OquaColors.surfaceBorder),
                   itemBuilder: (context, index) {
                     final crono = CronogramaModel.fromFirestore(
                       docs[index].id,
@@ -471,15 +452,18 @@ class _CronogramasPageState extends State<CronogramasPage> {
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: CircleAvatar(
-                        backgroundColor: Colors.teal.withValues(alpha: 0.08),
+                        backgroundColor: OquaColors.aqua.withValues(alpha: 0.12),
                         child: const Icon(
                           Icons.more_time_rounded,
-                          color: Colors.teal,
+                          color: OquaColors.aqua,
                         ),
                       ),
                       title: Text(
                         "${crono.deporte} — ${crono.idBloqueHorario} hs",
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: OquaColors.textPrimary,
+                        ),
                       ),
                       subtitle: Padding(
                         padding: const EdgeInsets.only(top: 4.0),
@@ -487,14 +471,14 @@ class _CronogramasPageState extends State<CronogramasPage> {
                           "Profesor: ${crono.nombreProfesor}\nDías: ${crono.dias.join(', ')}",
                           style: const TextStyle(
                             fontSize: 13,
-                            color: Colors.blueGrey,
+                            color: OquaColors.textSecondary,
                           ),
                         ),
                       ),
                       trailing: IconButton(
                         icon: const Icon(
                           Icons.delete_sweep_rounded,
-                          color: Colors.redAccent,
+                          color: OquaColors.danger,
                         ),
                         onPressed: () => _eliminarCronograma(crono.id),
                       ),

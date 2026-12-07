@@ -6,10 +6,15 @@ import 'package:cloud_functions/cloud_functions.dart' as cloud_functions;
 import 'package:http/http.dart' as http;
 import 'producto_buffet_model.dart';
 import '../tarifas/tarifa_model.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 import '../inventario/movimiento_stock_service.dart';
 import '../../shared/mercado_pago_dialog.dart';
+import '../../shared/medios_pago.dart';
 import '../../services/sugerencia_fiscal_service.dart';
+import '../../services/familia_service.dart';
+import '../socios/socio_model.dart';
+import '../socios/asignacion_deportiva_model.dart';
 
 class FirebaseFunctions {
   static _FirebaseFunctionsWrapper get instance => _FirebaseFunctionsWrapper();
@@ -24,7 +29,9 @@ class _FirebaseFunctionsWrapper {
 }
 
 class PosCajaPage extends StatefulWidget {
-  const PosCajaPage({super.key});
+  final String rolUsuario;
+
+  const PosCajaPage({super.key, required this.rolUsuario});
 
   @override
   State<PosCajaPage> createState() => _PosCajaPageState();
@@ -32,6 +39,7 @@ class PosCajaPage extends StatefulWidget {
 
 class _PosCajaPageState extends State<PosCajaPage> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final FamiliaService _familiaService = FamiliaService();
 
   // 🚨 El bridge de WhatsApp (server.js) exige un ID token de Firebase de un
   // admin activo desde que se le agregó autenticación — estas llamadas
@@ -70,10 +78,33 @@ class _PosCajaPageState extends State<PosCajaPage> {
     }
   }
 
+  // 🧾 Cliente no-socio vinculado al padrón de Clientes (clientes_page.dart)
+  // — antes el buscador decía "Vincular Socio / Cliente" pero sólo
+  // consultaba 'socios': un no-socio nunca matcheaba nada. No lleva cuota
+  // social, matrícula ni cuenta corriente (eso sigue siendo sólo-socio),
+  // sólo queda registrado en la venta quién la compró.
+  String? _clienteSeleccionadoId;
+  Map<String, dynamic>? _clienteSeleccionadoPOS;
+  List<QueryDocumentSnapshot> _todosLosClientes = [];
+
+  Future<void> _cargarClientes() async {
+    final snap = await _firestore.collection('clientes').get();
+    if (mounted) {
+      setState(() => _todosLosClientes = snap.docs);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _cargarSocios();
+    _cargarClientes();
+  }
+
+  @override
+  void dispose() {
+    _filtroProductoCtrl.dispose();
+    super.dispose();
   }
 
   List<DocumentSnapshot> _reservasPendientesDelSocio = [];
@@ -81,6 +112,45 @@ class _PosCajaPageState extends State<PosCajaPage> {
 
   String? _mesaSeleccionadaNombre;
   String? _sectorCajaSeleccionado;
+
+  // 🔍 Buscador de productos: filtra la grilla por nombre o código de
+  // barras, y además funciona como entrada para un lector de código de
+  // barras USB/Bluetooth (que escribe el código y manda Enter) — al
+  // confirmar, si el texto matchea EXACTO el código de barras de un
+  // producto disponible, se agrega directo al ticket sin tener que
+  // tocar la tarjeta en la grilla.
+  final TextEditingController _filtroProductoCtrl = TextEditingController();
+  String _filtroProducto = '';
+
+  void _agregarProductoAlCarrito(ProductoBuffetModel p) {
+    setState(() {
+      _carrito.add({
+        'id': p.id,
+        'nombre': p.nombre,
+        'precio': p.precio,
+        'cantidad': 1,
+        'es_producto_fisico': true,
+      });
+    });
+  }
+
+  void _procesarEntradaBuscadorProducto(
+    String valor,
+    List<ProductoBuffetModel> productosDisponibles,
+  ) {
+    final codigo = valor.trim();
+    if (codigo.isEmpty) return;
+    final match = productosDisponibles
+        .where(
+          (p) => p.codigoBarras.trim().toLowerCase() == codigo.toLowerCase(),
+        )
+        .toList();
+    if (match.isNotEmpty) {
+      _agregarProductoAlCarrito(match.first);
+      _filtroProductoCtrl.clear();
+      setState(() => _filtroProducto = '');
+    }
+  }
 
   // 🧾 Selección de Tipo de Comprobante Fiscal en POS
   bool _emitirFacturaFiscal = false;
@@ -138,7 +208,9 @@ class _PosCajaPageState extends State<PosCajaPage> {
         body: jsonEncode({'phone': limpio, 'message': buffer.toString()}),
       );
       if (resp.statusCode != 200) {
-        debugPrint('⚠️ Recibo WhatsApp no enviado (${resp.statusCode}): ${resp.body}');
+        debugPrint(
+          '⚠️ Recibo WhatsApp no enviado (${resp.statusCode}): ${resp.body}',
+        );
         _avisarFalloWhatsapp('No se pudo enviar el recibo por WhatsApp.');
       }
     } catch (e) {
@@ -186,10 +258,10 @@ class _PosCajaPageState extends State<PosCajaPage> {
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => OquaDialog(
         title: Row(
           children: [
-            const Icon(Icons.lock_rounded, color: Colors.red, size: 28),
+            const Icon(Icons.lock_rounded, color: OquaColors.danger, size: 28),
             const SizedBox(width: 10),
             Text(
               'Cierre: Punto de Venta (Caja) ${_sectorCajaSeleccionado ?? "General"}',
@@ -269,9 +341,7 @@ class _PosCajaPageState extends State<PosCajaPage> {
             child: const Text('Volver'),
           ),
           ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red.shade800,
-            ),
+            style: ElevatedButton.styleFrom(backgroundColor: OquaColors.danger),
             icon: const Icon(Icons.picture_as_pdf_rounded, color: Colors.white),
             label: const Text(
               'Cerrar Caja y Emitir Reporte',
@@ -345,7 +415,7 @@ class _PosCajaPageState extends State<PosCajaPage> {
             style: TextStyle(
               fontWeight: FontWeight.bold,
               fontSize: esTotal ? 16 : 13,
-              color: esTotal ? Colors.green.shade800 : Colors.black,
+              color: esTotal ? OquaColors.success : OquaColors.textPrimary,
             ),
           ),
         ],
@@ -411,12 +481,18 @@ class _PosCajaPageState extends State<PosCajaPage> {
         body: jsonEncode({'phone': limpio, 'message': buffer.toString()}),
       );
       if (resp.statusCode != 200) {
-        debugPrint('⚠️ Consolidado WhatsApp no enviado (${resp.statusCode}): ${resp.body}');
-        _avisarFalloWhatsapp('No se pudo enviar el consolidado de cierre de caja.');
+        debugPrint(
+          '⚠️ Consolidado WhatsApp no enviado (${resp.statusCode}): ${resp.body}',
+        );
+        _avisarFalloWhatsapp(
+          'No se pudo enviar el consolidado de cierre de caja.',
+        );
       }
     } catch (e) {
       debugPrint('Error enviando consolidado: $e');
-      _avisarFalloWhatsapp('No se pudo enviar el consolidado de cierre de caja.');
+      _avisarFalloWhatsapp(
+        'No se pudo enviar el consolidado de cierre de caja.',
+      );
     }
   }
 
@@ -428,7 +504,7 @@ class _PosCajaPageState extends State<PosCajaPage> {
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => OquaDialog(
         title: Text('Editar Valor: ${item['nombre']}'),
         content: TextField(
           controller: controller,
@@ -457,7 +533,10 @@ class _PosCajaPageState extends State<PosCajaPage> {
     );
   }
 
-  Future<void> _buscarReservasPendientes(String socioId) async {
+  Future<void> _buscarReservasPendientes(
+    String id, {
+    String campo = 'socio_id',
+  }) async {
     setState(() {
       _buscandoReservas = true;
       _reservasPendientesDelSocio = [];
@@ -465,7 +544,7 @@ class _PosCajaPageState extends State<PosCajaPage> {
     try {
       final snapshot = await _firestore
           .collection('ventas_pendientes')
-          .where('socio_id', isEqualTo: socioId)
+          .where(campo, isEqualTo: id)
           .where('estado', isEqualTo: 'Pendiente')
           .get();
       if (!mounted) return;
@@ -516,10 +595,10 @@ class _PosCajaPageState extends State<PosCajaPage> {
       if (mounted) {
         showDialog(
           context: context,
-          builder: (ctx) => AlertDialog(
+          builder: (ctx) => OquaDialog(
             title: const Row(
               children: [
-                Icon(Icons.badge, color: Colors.amber),
+                Icon(Icons.badge, color: OquaColors.warning),
                 SizedBox(width: 8),
                 Text('Matrícula Anual Pendiente'),
               ],
@@ -534,7 +613,7 @@ class _PosCajaPageState extends State<PosCajaPage> {
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.amber.shade800,
+                  backgroundColor: OquaColors.warning,
                 ),
                 onPressed: () {
                   Navigator.pop(ctx);
@@ -597,20 +676,86 @@ class _PosCajaPageState extends State<PosCajaPage> {
 
     String periodoSeleccionado = periodosDisponibles.first;
 
-    final tarifa = await _obtenerTarifaVigente(
-      deporte: socioData['deporte'] ?? 'Socio Natatorio',
-      frecuencia: socioData['frecuencia'] ?? 'Pase Libre',
+    // 🏅 Multi-deporte + grupo familiar: antes esto sólo cobraba UN deporte
+    // (el espejo legacy 'deporte'/'frecuencia') y nunca aplicaba el
+    // descuento familiar — un socio con 2 deportes activos sólo se le
+    // cobraba uno, y como el pago manual queda como "genérico" (cubre TODO
+    // el período), la liquidación masiva nunca detectaba ni cobraba el
+    // deporte faltante. Ahora se arma una línea por cada asignación
+    // deportiva activa, cada una con su propia tarifa y el mismo descuento
+    // (el mayor entre escolar y familiar) que usa la liquidación masiva.
+    final docSocio = await _firestore.collection('socios').doc(socioId).get();
+    if (!docSocio.exists) return;
+    final socio = SocioModel.fromFirestore(docSocio);
+
+    final int integrantesGrupo =
+        (socio.grupoFamiliarId != null && socio.grupoFamiliarId!.isNotEmpty)
+        ? await _familiaService.contarIntegrantesActivos(socio.grupoFamiliarId!)
+        : 0;
+    final String periodoActual =
+        "${hoy.year}-${hoy.month.toString().padLeft(2, '0')}";
+    final descuento = _familiaService.calcularDescuentoCuota(
+      esEstudianteEscuela: socio.esEstudianteEscuela,
+      descuentoEscolarPorcentaje: socio.descuentoEscolarPorcentaje,
+      integrantesGrupoFamiliar: integrantesGrupo,
+      descuentoIngresoPorcentaje: socio.promoIngresoVigenteEn(periodoActual)
+          ? socio.descuentoIngresoPorcentaje
+          : 0.0,
+      motivoIngreso: socio.promoIngresoNombre,
     );
 
-    double precioRegular = tarifa?.precioRegular ?? 15000.0;
-    double precioEfectivo = tarifa?.precioEfectivo ?? precioRegular;
+    final asignacionesActivas = socio.asignacionesDeportivas
+        .where((a) => a.activo)
+        .toList();
 
-    if (socioData['esEstudianteEscuela'] == true) {
-      final double dto =
-          (socioData['descuentoEscolarPorcentaje'] as num?)?.toDouble() ?? 0.0;
-      if (dto > 0) {
-        precioRegular -= (precioRegular * (dto / 100));
-        precioEfectivo -= (precioEfectivo * (dto / 100));
+    // 📌 Cada línea: una asignación deportiva con su tarifa ya calculada.
+    // 'incluida' arranca en true (se cobran todos los deportes activos por
+    // defecto) pero el cajero puede destildar alguno — por ejemplo, si ese
+    // deporte puntual ya se pagó por otro medio.
+    final List<Map<String, dynamic>> lineas = [];
+    if (asignacionesActivas.isEmpty) {
+      // Socio sin asignaciones migradas (caso borde): mismo comportamiento
+      // genérico de antes, un solo ítem sin asignacionId.
+      final tarifa = await _obtenerTarifaVigente(
+        deporte: socioData['deporte'] ?? 'Socio Natatorio',
+        frecuencia: socioData['frecuencia'] ?? 'Pase Libre',
+      );
+      double precioRegular = tarifa?.precioRegular ?? 15000.0;
+      double precioEfectivo = tarifa?.precioEfectivo ?? precioRegular;
+      if (descuento.porcentaje > 0) {
+        precioRegular -= precioRegular * (descuento.porcentaje / 100);
+        precioEfectivo -= precioEfectivo * (descuento.porcentaje / 100);
+      }
+      lineas.add({
+        'asignacionId': null,
+        'etiqueta': socioData['deporte'] ?? 'Cuota Social',
+        'precioRegular': precioRegular,
+        'precioEfectivo': precioEfectivo,
+        'incluida': true,
+        'sinTarifa': tarifa == null,
+      });
+    } else {
+      for (final asignacion in asignacionesActivas) {
+        final tarifa = await _obtenerTarifaVigente(
+          deporte: asignacion.deporte,
+          frecuencia: asignacion.frecuencia,
+        );
+        double precioRegular = tarifa?.precioRegular ?? 0;
+        double precioEfectivo = tarifa?.precioEfectivo ?? precioRegular;
+        if (descuento.porcentaje > 0) {
+          precioRegular -= precioRegular * (descuento.porcentaje / 100);
+          precioEfectivo -= precioEfectivo * (descuento.porcentaje / 100);
+        }
+        lineas.add({
+          'asignacionId': asignacion.id,
+          'deporte': asignacion.deporte,
+          'frecuencia': asignacion.frecuencia,
+          'etiqueta': '${asignacion.deporte} (${asignacion.frecuencia})',
+          'precioRegular': precioRegular,
+          'precioEfectivo': precioEfectivo,
+          'incluida': tarifa != null,
+          'sinTarifa': tarifa == null,
+        });
       }
     }
 
@@ -629,44 +774,432 @@ class _PosCajaPageState extends State<PosCajaPage> {
       'Diciembre',
     ];
 
+    // 🔐 Editar/agregar deporte+frecuencia acá adentro evita tener que ir al
+    // menú del socio — pero sigue siendo un cambio real de su plan (afecta
+    // la próxima facturación y, vía mirrorDeportivoDesdeAsignaciones, su
+    // límite mensual de accesos), así que sólo lo puede hacer un admin.
+    List<String>? opcionesFrecuencia;
+    List<String>? opcionesDeportes;
+
+    Future<void> cargarOpciones() async {
+      if (opcionesFrecuencia != null && opcionesDeportes != null) return;
+      final resultados = await Future.wait([
+        _firestore.collection('configuracion').doc('frecuencias').get(),
+        _firestore.collection('configuracion').doc('deportes').get(),
+      ]);
+      opcionesFrecuencia = List<String>.from(
+        resultados[0].data()?['lista'] as List? ?? [],
+      );
+      opcionesDeportes = List<String>.from(
+        resultados[1].data()?['lista'] as List? ?? [],
+      );
+    }
+
+    // Guarda la asignación (nueva o editada) en Firestore y devuelve la
+    // tarifa recalculada — común tanto para editar una línea existente
+    // como para agregar un deporte nuevo.
+    Future<TarifaModel?> guardarAsignacion(
+      AsignacionDeportivaModel asignacion, {
+      required int idxExistente,
+    }) async {
+      if (idxExistente == -1) {
+        socio.asignacionesDeportivas.add(asignacion);
+      } else {
+        socio.asignacionesDeportivas[idxExistente] = asignacion;
+      }
+
+      final mirror = mirrorDeportivoDesdeAsignaciones(
+        socio.asignacionesDeportivas,
+      );
+      await _firestore.collection('socios').doc(socioId).update({
+        'asignacionesDeportivas': socio.asignacionesDeportivas
+            .map((a) => a.toMap())
+            .toList(),
+        'deportesActivos': socio.deportesActivos,
+        'deporte': mirror.deporte,
+        'frecuencia': mirror.frecuencia,
+        'dias': mirror.dias,
+        'idBloqueHorario': mirror.idBloqueHorario,
+      });
+
+      return _obtenerTarifaVigente(
+        deporte: asignacion.deporte,
+        frecuencia: asignacion.frecuencia,
+      );
+    }
+
+    Future<void> editarLinea(
+      Map<String, dynamic> linea,
+      void Function(void Function()) setModalState,
+    ) async {
+      await cargarOpciones();
+      if (!mounted) return;
+
+      final String deporteOriginal = linea['deporte'] as String;
+      final String frecuenciaOriginal = linea['frecuencia'] as String;
+      String deporteSel = deporteOriginal;
+      String frecuenciaSel = frecuenciaOriginal;
+
+      final bool confirmado =
+          await showDialog<bool>(
+            context: context,
+            builder: (ctx) => StatefulBuilder(
+              builder: (ctx, setDialogState) => AlertDialog(
+                title: const Text('Editar deporte / frecuencia'),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      initialValue: opcionesDeportes!.contains(deporteSel)
+                          ? deporteSel
+                          : null,
+                      decoration: const InputDecoration(
+                        labelText: 'Deporte',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: opcionesDeportes!
+                          .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setDialogState(() => deporteSel = val);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: opcionesFrecuencia!.contains(frecuenciaSel)
+                          ? frecuenciaSel
+                          : null,
+                      decoration: const InputDecoration(
+                        labelText: 'Frecuencia',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: opcionesFrecuencia!
+                          .map((f) => DropdownMenuItem(value: f, child: Text(f)))
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setDialogState(() => frecuenciaSel = val);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      '⚠️ Esto cambia el plan real del socio: actualiza el '
+                      'precio de las próximas cuotas y también su límite '
+                      'mensual de accesos/turnos para este deporte.',
+                      style: TextStyle(
+                        color: OquaColors.warning,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('Cancelar'),
+                  ),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: OquaColors.aqua,
+                    ),
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text(
+                      'Confirmar cambio',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ) ??
+          false;
+
+      if (!confirmado ||
+          (deporteSel == deporteOriginal && frecuenciaSel == frecuenciaOriginal)) {
+        return;
+      }
+
+      final String? asignacionId = linea['asignacionId'] as String?;
+      final idx = socio.asignacionesDeportivas.indexWhere(
+        (a) => a.id == asignacionId,
+      );
+      if (idx == -1) return;
+
+      final anterior = socio.asignacionesDeportivas[idx];
+      final tarifa = await guardarAsignacion(
+        AsignacionDeportivaModel(
+          id: anterior.id,
+          deporte: deporteSel,
+          frecuencia: frecuenciaSel,
+          horarios: anterior.horarios,
+          activo: anterior.activo,
+        ),
+        idxExistente: idx,
+      );
+      double precioRegular = tarifa?.precioRegular ?? 0;
+      double precioEfectivo = tarifa?.precioEfectivo ?? precioRegular;
+      if (descuento.porcentaje > 0) {
+        precioRegular -= precioRegular * (descuento.porcentaje / 100);
+        precioEfectivo -= precioEfectivo * (descuento.porcentaje / 100);
+      }
+
+      setModalState(() {
+        linea['deporte'] = deporteSel;
+        linea['frecuencia'] = frecuenciaSel;
+        linea['etiqueta'] = '$deporteSel ($frecuenciaSel)';
+        linea['precioRegular'] = precioRegular;
+        linea['precioEfectivo'] = precioEfectivo;
+        linea['sinTarifa'] = tarifa == null;
+        linea['incluida'] = tarifa != null;
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('$deporteSel actualizado a $frecuenciaSel'),
+          ),
+        );
+      }
+    }
+
+    Future<void> agregarNuevoDeporte(
+      void Function(void Function()) setModalState,
+    ) async {
+      await cargarOpciones();
+      if (!mounted) return;
+      if ((opcionesDeportes ?? []).isEmpty ||
+          (opcionesFrecuencia ?? []).isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'No hay deportes/frecuencias configurados (ver Configuración).',
+            ),
+          ),
+        );
+        return;
+      }
+
+      String deporteSel = opcionesDeportes!.first;
+      String frecuenciaSel = opcionesFrecuencia!.first;
+
+      final bool confirmado =
+          await showDialog<bool>(
+            context: context,
+            builder: (ctx) => StatefulBuilder(
+              builder: (ctx, setDialogState) => AlertDialog(
+                title: const Text('Agregar otro deporte'),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      initialValue: deporteSel,
+                      decoration: const InputDecoration(
+                        labelText: 'Deporte',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: opcionesDeportes!
+                          .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setDialogState(() => deporteSel = val);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: frecuenciaSel,
+                      decoration: const InputDecoration(
+                        labelText: 'Frecuencia',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: opcionesFrecuencia!
+                          .map((f) => DropdownMenuItem(value: f, child: Text(f)))
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setDialogState(() => frecuenciaSel = val);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      '⚠️ Esto agrega un nuevo deporte real al socio (suma '
+                      'otra cuota mensual y otro límite de accesos). Los '
+                      'días/horarios se asignan después desde su ficha.',
+                      style: TextStyle(
+                        color: OquaColors.warning,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('Cancelar'),
+                  ),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: OquaColors.aqua,
+                    ),
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text(
+                      'Agregar deporte',
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ) ??
+          false;
+
+      if (!confirmado) return;
+
+      final nuevaAsignacion = AsignacionDeportivaModel(
+        deporte: deporteSel,
+        frecuencia: frecuenciaSel,
+        horarios: const [],
+        activo: true,
+      );
+      final tarifa = await guardarAsignacion(nuevaAsignacion, idxExistente: -1);
+      double precioRegular = tarifa?.precioRegular ?? 0;
+      double precioEfectivo = tarifa?.precioEfectivo ?? precioRegular;
+      if (descuento.porcentaje > 0) {
+        precioRegular -= precioRegular * (descuento.porcentaje / 100);
+        precioEfectivo -= precioEfectivo * (descuento.porcentaje / 100);
+      }
+
+      setModalState(() {
+        lineas.add({
+          'asignacionId': nuevaAsignacion.id,
+          'deporte': deporteSel,
+          'frecuencia': frecuenciaSel,
+          'etiqueta': '$deporteSel ($frecuenciaSel)',
+          'precioRegular': precioRegular,
+          'precioEfectivo': precioEfectivo,
+          'incluida': tarifa != null,
+          'sinTarifa': tarifa == null,
+        });
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Se agregó $deporteSel ($frecuenciaSel) al socio'),
+          ),
+        );
+      }
+    }
+
     if (mounted) {
       showDialog(
         context: context,
         builder: (ctx) => StatefulBuilder(
           builder: (context, setModalState) {
-            return AlertDialog(
+            final double totalRegular = lineas
+                .where((l) => l['incluida'] == true)
+                .fold(0.0, (s, l) => s + (l['precioRegular'] as double));
+
+            return OquaDialog(
               title: const Text('Cobro de Cuota Social'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Socio: ${socioData['nombre'] ?? ''}\n• Precio Regular: \$${precioRegular.toStringAsFixed(0)} ARS\n• Descuento Efectivo: \$${precioEfectivo.toStringAsFixed(0)} ARS',
-                  ),
-                  const SizedBox(height: 16),
-                  DropdownButtonFormField<String>(
-                    value: periodoSeleccionado,
-                    decoration: const InputDecoration(
-                      labelText: 'Período a Abonar',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.calendar_month_rounded),
-                    ),
-                    items: periodosDisponibles.map((p) {
-                      final partes = p.split('-');
-                      final anio = partes[0];
-                      final mesNum = int.parse(partes[1]);
-                      final nombreMes = nombresMeses[mesNum - 1];
-                      return DropdownMenuItem(
-                        value: p,
-                        child: Text('$nombreMes $anio ($p)'),
+              content: SizedBox(
+                width: 380,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Socio: ${socioData['nombre'] ?? ''}'),
+                    if (descuento.motivo != null)
+                      Text(
+                        'Descuento aplicado: ${descuento.motivo} (${descuento.porcentaje.toStringAsFixed(0)}%)',
+                        style: const TextStyle(
+                          color: OquaColors.success,
+                          fontSize: 12,
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    ...lineas.map((linea) {
+                      final bool sinTarifa = linea['sinTarifa'] == true;
+                      return CheckboxListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        value: linea['incluida'] == true,
+                        onChanged: sinTarifa
+                            ? null
+                            : (val) => setModalState(
+                                () => linea['incluida'] = val ?? false,
+                              ),
+                        title: Text(linea['etiqueta'] as String),
+                        subtitle: sinTarifa
+                            ? const Text(
+                                'Sin tarifa configurada',
+                                style: TextStyle(color: OquaColors.danger),
+                              )
+                            : Text(
+                                '\$${(linea['precioRegular'] as double).toStringAsFixed(0)} ARS',
+                              ),
+                        secondary:
+                            (widget.rolUsuario == 'admin' &&
+                                linea['asignacionId'] != null)
+                            ? IconButton(
+                                icon: const Icon(Icons.edit, size: 18),
+                                tooltip: 'Editar deporte / frecuencia',
+                                onPressed: () =>
+                                    editarLinea(linea, setModalState),
+                              )
+                            : null,
                       );
-                    }).toList(),
-                    onChanged: (val) {
-                      if (val != null)
-                        setModalState(() => periodoSeleccionado = val);
-                    },
-                  ),
-                ],
+                    }),
+                    if (widget.rolUsuario == 'admin')
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: () => agregarNuevoDeporte(setModalState),
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('Agregar otro deporte'),
+                        ),
+                      ),
+                    const Divider(),
+                    Text(
+                      'Total: \$${totalRegular.toStringAsFixed(0)} ARS',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<String>(
+                      initialValue: periodoSeleccionado,
+                      decoration: const InputDecoration(
+                        labelText: 'Período a Abonar',
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.calendar_month_rounded),
+                      ),
+                      items: periodosDisponibles.map((p) {
+                        final partes = p.split('-');
+                        final anio = partes[0];
+                        final mesNum = int.parse(partes[1]);
+                        final nombreMes = nombresMeses[mesNum - 1];
+                        return DropdownMenuItem(
+                          value: p,
+                          child: Text('$nombreMes $anio ($p)'),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setModalState(() => periodoSeleccionado = val);
+                        }
+                      },
+                    ),
+                  ],
+                ),
               ),
               actions: [
                 TextButton(
@@ -674,25 +1207,43 @@ class _PosCajaPageState extends State<PosCajaPage> {
                   child: const Text('Omitir'),
                 ),
                 ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.teal),
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    setState(() {
-                      _carrito.add({
-                        'id': 'cuota_$periodoSeleccionado',
-                        'nombre': 'Cuota Social $periodoSeleccionado',
-                        'precio': precioRegular,
-                        'precioRegularAuto': precioRegular,
-                        'precioEfectivoAuto': precioEfectivo,
-                        'cantidad': 1,
-                        'es_producto_fisico': false,
-                        'esCuotaSocial': true,
-                        'mesPeriodo': periodoSeleccionado,
-                      });
-                    });
-                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: OquaColors.aqua,
+                  ),
+                  onPressed: lineas.any((l) => l['incluida'] == true)
+                      ? () {
+                          Navigator.pop(ctx);
+                          setState(() {
+                            for (final linea in lineas) {
+                              if (linea['incluida'] != true) continue;
+                              final String? asignacionId =
+                                  linea['asignacionId'] as String?;
+                              final double precioRegular =
+                                  linea['precioRegular'] as double;
+                              final double precioEfectivo =
+                                  linea['precioEfectivo'] as double;
+                              _carrito.add({
+                                'id': asignacionId != null
+                                    ? 'cuota_${periodoSeleccionado}_$asignacionId'
+                                    : 'cuota_$periodoSeleccionado',
+                                'nombre':
+                                    'Cuota Social $periodoSeleccionado - ${linea['etiqueta']}',
+                                'precio': precioRegular,
+                                'precioRegularAuto': precioRegular,
+                                'precioEfectivoAuto': precioEfectivo,
+                                'cantidad': 1,
+                                'es_producto_fisico': false,
+                                'esCuotaSocial': true,
+                                'mesPeriodo': periodoSeleccionado,
+                                if (asignacionId != null)
+                                  'asignacionId': asignacionId,
+                              });
+                            }
+                          });
+                        }
+                      : null,
                   child: const Text(
-                    'Agregar Cuota al Ticket',
+                    'Agregar Cuota(s) al Ticket',
                     style: TextStyle(color: Colors.white),
                   ),
                 ),
@@ -761,10 +1312,10 @@ class _PosCajaPageState extends State<PosCajaPage> {
   Widget _buildBuscadorSocios() {
     return Card(
       elevation: 0,
-      color: Colors.white,
+      color: OquaColors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: Colors.grey.shade300),
+        borderRadius: BorderRadius.circular(OquaRadius.md),
+        side: BorderSide(color: OquaColors.surfaceBorder),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12.0),
@@ -785,9 +1336,11 @@ class _PosCajaPageState extends State<PosCajaPage> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.blue.shade200),
+                  color: OquaColors.mint,
+                  borderRadius: BorderRadius.circular(OquaRadius.sm),
+                  border: Border.all(
+                    color: OquaColors.aqua.withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -796,14 +1349,47 @@ class _PosCajaPageState extends State<PosCajaPage> {
                       'Socio Vinculado: ${_socioSeleccionadoPOS!['nombre'] ?? ''}',
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF1E3A8A),
+                        color: OquaColors.petrol,
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close, color: Colors.red),
+                      icon: const Icon(Icons.close, color: OquaColors.danger),
                       onPressed: () => setState(() {
                         _socioSeleccionadoPOS = null;
                         _socioSeleccionadoId = null;
+                        _reservasPendientesDelSocio = [];
+                      }),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (_clienteSeleccionadoPOS != null) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: OquaColors.infoSoft,
+                  borderRadius: BorderRadius.circular(OquaRadius.sm),
+                  border: Border.all(
+                    color: OquaColors.info.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Cliente Vinculado: ${_clienteSeleccionadoPOS!['nombre'] ?? ''}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: OquaColors.info,
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, color: OquaColors.danger),
+                      onPressed: () => setState(() {
+                        _clienteSeleccionadoPOS = null;
+                        _clienteSeleccionadoId = null;
                         _reservasPendientesDelSocio = [];
                       }),
                     ),
@@ -821,7 +1407,13 @@ class _PosCajaPageState extends State<PosCajaPage> {
     if (_cargandoSocios) return const LinearProgressIndicator();
 
     final query = _busquedaSocioPOS.toLowerCase().trim();
-    final docs = _todosLosSocios.where((d) {
+    final docsSocios = _todosLosSocios.where((d) {
+      final data = d.data() as Map<String, dynamic>? ?? {};
+      final String n = (data['nombre'] ?? '').toString().toLowerCase();
+      final String dni = (data['dni'] ?? '').toString().toLowerCase();
+      return n.contains(query) || dni.contains(query);
+    }).toList();
+    final docsClientes = _todosLosClientes.where((d) {
       final data = d.data() as Map<String, dynamic>? ?? {};
       final String n = (data['nombre'] ?? '').toString().toLowerCase();
       final String dni = (data['dni'] ?? '').toString().toLowerCase();
@@ -829,11 +1421,11 @@ class _PosCajaPageState extends State<PosCajaPage> {
     }).toList();
 
     return Container(
-      constraints: const BoxConstraints(maxHeight: 200),
+      constraints: const BoxConstraints(maxHeight: 260),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: Colors.grey.shade200),
-        borderRadius: BorderRadius.circular(8),
+        color: OquaColors.surface,
+        border: Border.all(color: OquaColors.surfaceBorder),
+        borderRadius: BorderRadius.circular(OquaRadius.sm),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -841,36 +1433,81 @@ class _PosCajaPageState extends State<PosCajaPage> {
           Align(
             alignment: Alignment.centerRight,
             child: TextButton.icon(
-              onPressed: _cargarSocios,
+              onPressed: () {
+                _cargarSocios();
+                _cargarClientes();
+              },
               icon: const Icon(Icons.refresh_rounded, size: 14),
               label: const Text('Actualizar', style: TextStyle(fontSize: 11)),
             ),
           ),
           Flexible(
-            child: ListView.builder(
+            child: ListView(
               shrinkWrap: true,
-              itemCount: docs.length,
-              itemBuilder: (context, i) {
-                final d = docs[i];
-                final data = d.data() as Map<String, dynamic>;
-
-                return ListTile(
-                  title: Text(data['nombre'] ?? ''),
-                  subtitle: Text(
-                    'DNI: ${data['dni'] ?? 'S/D'} • Actividad: ${data['deporte'] ?? 'Natatorio'}',
+              children: [
+                ...docsSocios.map((d) {
+                  final data = d.data() as Map<String, dynamic>;
+                  return ListTile(
+                    leading: const Icon(
+                      Icons.badge_rounded,
+                      color: OquaColors.aqua,
+                      size: 20,
+                    ),
+                    title: Text(data['nombre'] ?? ''),
+                    subtitle: Text(
+                      'Socio • DNI: ${data['dni'] ?? 'S/D'} • Actividad: ${data['deporte'] ?? 'Natatorio'}',
+                    ),
+                    onTap: () {
+                      setState(() {
+                        _socioSeleccionadoId = d.id;
+                        _socioSeleccionadoPOS = data;
+                        _clienteSeleccionadoId = null;
+                        _clienteSeleccionadoPOS = null;
+                        _busquedaSocioPOS = "";
+                      });
+                      _buscarReservasPendientes(d.id);
+                      _verificarMatriculaAnual(d.id);
+                      _verificarYAgregarCuotaSocial(data, d.id);
+                    },
+                  );
+                }),
+                ...docsClientes.map((d) {
+                  final data = d.data() as Map<String, dynamic>;
+                  return ListTile(
+                    leading: const Icon(
+                      Icons.person_outline_rounded,
+                      color: OquaColors.info,
+                      size: 20,
+                    ),
+                    title: Text(data['nombre'] ?? ''),
+                    subtitle: Text(
+                      'Cliente • DNI: ${data['dni'] ?? 'S/D'} • Tel: ${data['telefono'] ?? 'S/D'}',
+                    ),
+                    onTap: () {
+                      setState(() {
+                        _clienteSeleccionadoId = d.id;
+                        _clienteSeleccionadoPOS = data;
+                        _socioSeleccionadoId = null;
+                        _socioSeleccionadoPOS = null;
+                        _reservasPendientesDelSocio = [];
+                        _busquedaSocioPOS = "";
+                      });
+                      _buscarReservasPendientes(d.id, campo: 'cliente_id');
+                    },
+                  );
+                }),
+                if (docsSocios.isEmpty && docsClientes.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(16.0),
+                    child: Text(
+                      'No hay coincidencias.',
+                      style: TextStyle(
+                        color: OquaColors.textSecondary,
+                        fontSize: 13,
+                      ),
+                    ),
                   ),
-                  onTap: () {
-                    setState(() {
-                      _socioSeleccionadoId = d.id;
-                      _socioSeleccionadoPOS = data;
-                      _busquedaSocioPOS = "";
-                    });
-                    _buscarReservasPendientes(d.id);
-                    _verificarMatriculaAnual(d.id);
-                    _verificarYAgregarCuotaSocial(data, d.id);
-                  },
-                );
-              },
+              ],
             ),
           ),
         ],
@@ -889,12 +1526,12 @@ class _PosCajaPageState extends State<PosCajaPage> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (dialogCtx) => AlertDialog(
+      builder: (dialogCtx) => OquaDialog(
         title: Row(
           children: [
             const Icon(
               Icons.point_of_sale_rounded,
-              color: Colors.orange,
+              color: OquaColors.warning,
               size: 28,
             ),
             const SizedBox(width: 10),
@@ -931,7 +1568,7 @@ class _PosCajaPageState extends State<PosCajaPage> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green.shade700,
+              backgroundColor: OquaColors.success,
             ),
             onPressed: () async {
               final double montoInicial =
@@ -1008,10 +1645,10 @@ class _PosCajaPageState extends State<PosCajaPage> {
       if (mounted) {
         showDialog(
           context: context,
-          builder: (ctx) => AlertDialog(
+          builder: (ctx) => OquaDialog(
             title: const Row(
               children: [
-                Icon(Icons.gpp_bad_rounded, color: Colors.red, size: 28),
+                Icon(Icons.gpp_bad_rounded, color: OquaColors.danger, size: 28),
                 SizedBox(width: 10),
                 Text('Punto de Venta Bloqueado'),
               ],
@@ -1030,14 +1667,17 @@ class _PosCajaPageState extends State<PosCajaPage> {
                 const SizedBox(height: 12),
                 const Text(
                   'Podés seleccionar otro Punto de Venta (Caja) disponible en el menú desplegable superior o solicitar el cierre de turno.',
-                  style: TextStyle(color: Colors.black87, fontSize: 13),
+                  style: TextStyle(
+                    color: OquaColors.textSecondary,
+                    fontSize: 13,
+                  ),
                 ),
               ],
             ),
             actions: [
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0F172A),
+                  backgroundColor: OquaColors.petrol,
                 ),
                 onPressed: () => Navigator.pop(ctx),
                 child: const Text(
@@ -1057,13 +1697,14 @@ class _PosCajaPageState extends State<PosCajaPage> {
 
   Future<void> _mostrarDialogoCobro() async {
     String medioPagoSeleccionado = 'Efectivo ARS';
+    final detalleConsumoInternoCtrl = TextEditingController();
 
     if (!mounted) return;
 
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setModalState) => AlertDialog(
+        builder: (context, setModalState) => OquaDialog(
           title: Text(
             'Procesar Cobro: Punto de Venta (Caja) $_sectorCajaSeleccionado',
           ),
@@ -1075,7 +1716,7 @@ class _PosCajaPageState extends State<PosCajaPage> {
                 style: const TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
-                  color: Colors.green,
+                  color: OquaColors.success,
                 ),
               ),
               const SizedBox(height: 16),
@@ -1085,18 +1726,9 @@ class _PosCajaPageState extends State<PosCajaPage> {
                   labelText: 'Medio de Pago',
                   border: OutlineInputBorder(),
                 ),
-                items:
-                    [
-                          'Efectivo ARS',
-                          'Cuenta Corriente',
-                          'Efectivo USD',
-                          'Mercado Pago',
-                          'Tarjeta Débito',
-                          'Tarjeta Crédito',
-                          'Transferencia Bancaria',
-                        ]
-                        .map((m) => DropdownMenuItem(value: m, child: Text(m)))
-                        .toList(),
+                items: mediosPagoCaja
+                    .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+                    .toList(),
                 onChanged: (val) {
                   setModalState(() {
                     medioPagoSeleccionado = val!;
@@ -1114,32 +1746,55 @@ class _PosCajaPageState extends State<PosCajaPage> {
                     // 🧾 Sugiere factura fiscal para medios electrónicos y
                     // comprobante X para efectivo/cta.cte — el operador
                     // puede seguir tildando/destildando el switch a mano.
-                    _emitirFacturaFiscal = esMedioPagoElectronico(
-                      medioPagoSeleccionado,
-                    );
+                    // Un consumo interno nunca es fiscal (no hay venta real).
+                    _emitirFacturaFiscal =
+                        medioPagoSeleccionado != medioConsumoInterno &&
+                        esMedioPagoElectronico(medioPagoSeleccionado);
                   });
                 },
               ),
-              const SizedBox(height: 16),
-              SwitchListTile(
-                title: Text(
-                  _emitirFacturaFiscal
-                      ? 'Emitir Factura Fiscal ARCA (Oficial)'
-                      : 'Comprobante X (No Fiscal)',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
+              if (medioPagoSeleccionado == medioConsumoInterno) ...[
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text(
+                    '⚠️ Esto descuenta el stock pero NO suma dinero a ninguna '
+                    'caja — para consumo interno / uso administrativo del '
+                    'club (ej. café de un empleado, muestra, producto roto).',
+                    style: TextStyle(color: OquaColors.warning, fontSize: 12),
                   ),
                 ),
-                subtitle: Text(
-                  _emitirFacturaFiscal
-                      ? 'Solicita CAE a ARCA'
-                      : 'No genera impacto impositivo',
+                const SizedBox(height: 8),
+                TextField(
+                  controller: detalleConsumoInternoCtrl,
+                  decoration: const InputDecoration(
+                    labelText: '¿Para quién/qué fue? (opcional)',
+                    hintText: 'Ej: Café para Juan, producto roto turno tarde',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
-                value: _emitirFacturaFiscal,
-                activeColor: Colors.indigo,
-                onChanged: (v) => setModalState(() => _emitirFacturaFiscal = v),
-              ),
+              ],
+              const SizedBox(height: 16),
+              if (medioPagoSeleccionado != medioConsumoInterno)
+                SwitchListTile(
+                  title: Text(
+                    _emitirFacturaFiscal
+                        ? 'Emitir Factura Fiscal ARCA (Oficial)'
+                        : 'Comprobante X (No Fiscal)',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                  subtitle: Text(
+                    _emitirFacturaFiscal
+                        ? 'Solicita CAE a ARCA'
+                        : 'No genera impacto impositivo',
+                  ),
+                  value: _emitirFacturaFiscal,
+                  activeColor: OquaColors.aqua,
+                  onChanged: (v) =>
+                      setModalState(() => _emitirFacturaFiscal = v),
+                ),
             ],
           ),
           actions: [
@@ -1149,11 +1804,14 @@ class _PosCajaPageState extends State<PosCajaPage> {
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0F172A),
+                backgroundColor: OquaColors.petrol,
               ),
               onPressed: () async {
                 Navigator.pop(context);
-                await _procesarVentaFirestore(medioPagoSeleccionado);
+                await _procesarVentaFirestore(
+                  medioPagoSeleccionado,
+                  detalleConsumoInterno: detalleConsumoInternoCtrl.text,
+                );
               },
               child: const Text(
                 'Confirmar Cobro',
@@ -1172,10 +1830,10 @@ class _PosCajaPageState extends State<PosCajaPage> {
     if (!mounted) return false;
     final bool? continuar = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => OquaDialog(
         title: const Row(
           children: [
-            Icon(Icons.warning_amber_rounded, color: Colors.orange),
+            Icon(Icons.warning_amber_rounded, color: OquaColors.warning),
             SizedBox(width: 10),
             Text('Stock insuficiente'),
           ],
@@ -1184,9 +1842,7 @@ class _PosCajaPageState extends State<PosCajaPage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Los siguientes productos no tienen stock suficiente:',
-            ),
+            const Text('Los siguientes productos no tienen stock suficiente:'),
             const SizedBox(height: 12),
             ...avisos.map(
               (a) => Padding(
@@ -1208,7 +1864,7 @@ class _PosCajaPageState extends State<PosCajaPage> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange.shade800,
+              backgroundColor: OquaColors.warning,
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text(
@@ -1223,7 +1879,10 @@ class _PosCajaPageState extends State<PosCajaPage> {
   }
 
   // 🔄 PROCESAMIENTO CON DESCUENTO DE STOCK DINÁMICO POR RECETA / COMBOS
-  Future<void> _procesarVentaFirestore(String medio) async {
+  Future<void> _procesarVentaFirestore(
+    String medio, {
+    String? detalleConsumoInterno,
+  }) async {
     final cajaQuery = await _firestore
         .collection('control_cajas')
         .where('nombreCajaTerminal', isEqualTo: _sectorCajaSeleccionado)
@@ -1385,15 +2044,27 @@ class _PosCajaPageState extends State<PosCajaPage> {
 
       // 2. Cuota Social
       if (item['esCuotaSocial'] == true && _socioSeleccionadoId != null) {
+        final String? asignacionId = item['asignacionId'] as String?;
+        // 🏅 Multi-deporte: con asignacionId, el doc queda uno por deporte
+        // (no se pisan entre sí); 'liquidacion_cuotas_service.dart' ya lee
+        // este campo para no duplicar el cobro de ESE deporte puntual sin
+        // bloquear los demás. Sin asignacionId (socio legacy sin migrar),
+        // mismo comportamiento genérico de siempre: un doc por período que
+        // cubre todo el socio.
         DocumentReference cuotaPagaRef = _firestore
             .collection('socios')
             .doc(_socioSeleccionadoId!)
             .collection('cuotas_pagas')
-            .doc(item['mesPeriodo']);
+            .doc(
+              asignacionId != null
+                  ? '${item['mesPeriodo']}_$asignacionId'
+                  : item['mesPeriodo'],
+            );
         batch.set(cuotaPagaRef, {
           'fechaPago': DateTime.now(),
           'monto': item['precio'],
           'periodo': item['mesPeriodo'],
+          if (asignacionId != null) 'asignacionId': asignacionId,
         });
         DocumentReference socioRef = _firestore
             .collection('socios')
@@ -1518,21 +2189,31 @@ class _PosCajaPageState extends State<PosCajaPage> {
       'items': _carrito,
       'total': totalCarrito,
       'medio_pago': medio,
+      'esConsumoInterno': medio == medioConsumoInterno,
+      if (medio == medioConsumoInterno &&
+          (detalleConsumoInterno ?? '').trim().isNotEmpty)
+        'detalleConsumoInterno': detalleConsumoInterno!.trim(),
       'nombreCajaTerminal': _sectorCajaSeleccionado,
       'cajaId': docCajaId,
       'fecha': DateTime.now(),
       'socio_id': _socioSeleccionadoId,
+      if (_clienteSeleccionadoId != null) 'cliente_id': _clienteSeleccionadoId,
+      if (_clienteSeleccionadoPOS != null)
+        'clienteNombre': _clienteSeleccionadoPOS!['nombre'],
       'origen_salón': _mesaSeleccionadaNombre ?? 'Mostrador Directo',
-      'usuario': FirebaseAuth.instance.currentUser?.email ?? 'Administrador Central',
+      'usuario':
+          FirebaseAuth.instance.currentUser?.email ?? 'Administrador Central',
       'fiscalizado': _emitirFacturaFiscal && caeFactura != null,
       'cae': caeFactura ?? (_emitirFacturaFiscal ? 'ERROR_CAE' : 'NO_FISCAL_X'),
       // 🧾 Antes sólo se guardaba el CAE: el explorador de ventas mostraba
       // N° de comprobante y vencimiento de CAE con valores de relleno
       // (0001-00000000) incluso para facturas realmente autorizadas.
-      if (vencimientoCaeFactura != null) 'vencimientoCae': vencimientoCaeFactura,
+      if (vencimientoCaeFactura != null)
+        'vencimientoCae': vencimientoCaeFactura,
       if (nroFacturaLegal != null) 'nroFacturaLegal': nroFacturaLegal,
       if (puntoVentaLegal != null) 'puntoVentaLegal': puntoVentaLegal,
-      if (tipoComprobanteLegal != null) 'tipoComprobanteLegal': tipoComprobanteLegal,
+      if (tipoComprobanteLegal != null)
+        'tipoComprobanteLegal': tipoComprobanteLegal,
       'estadoCocina': _carrito.any((it) => it['requiereCocina'] == true)
           ? 'Pendiente'
           : 'Entregado',
@@ -1559,18 +2240,46 @@ class _PosCajaPageState extends State<PosCajaPage> {
       });
     }
 
-    String campoIncrementar = 'totalEfectivoARS';
-    if (medio == 'Efectivo USD') campoIncrementar = 'totalEfectivoUSD';
-    if (medio == 'Mercado Pago') campoIncrementar = 'totalMercadoPago';
-    if (medio == 'Tarjeta Débito') campoIncrementar = 'totalTarjetaDebito';
-    if (medio == 'Tarjeta Crédito') campoIncrementar = 'totalTarjetaCredito';
-    if (medio == 'Transferencia Bancaria')
-      campoIncrementar = 'totalTransferencia';
-    if (medio == 'Cuenta Corriente') campoIncrementar = 'totalCtaCte';
+    // 🧾 Cuenta corriente para Clientes no-socios: mismo mecanismo que
+    // arriba, espejado en 'clientes/{id}' en vez de 'socios/{id}'.
+    if (medio == 'Cuenta Corriente' && _clienteSeleccionadoId != null) {
+      DocumentReference ctaCteClienteRef = _firestore
+          .collection('clientes')
+          .doc(_clienteSeleccionadoId!)
+          .collection('cuenta_corriente')
+          .doc();
+      batch.set(ctaCteClienteRef, {
+        'fecha': DateTime.now(),
+        'tipo': 'Consumo POS',
+        'monto': -totalCarrito,
+        'detalle':
+            'Consumo asignado a Cuenta Corriente en Punto de Venta (Caja) $_sectorCajaSeleccionado',
+      });
+      DocumentReference clienteRef = _firestore
+          .collection('clientes')
+          .doc(_clienteSeleccionadoId!);
+      batch.update(clienteRef, {
+        'saldoCuentaCorriente': FieldValue.increment(-totalCarrito),
+      });
+    }
 
-    batch.update(_firestore.collection('control_cajas').doc(docCajaId), {
-      campoIncrementar: FieldValue.increment(totalCarrito),
-    });
+    // 🏷️ Consumo interno/administrativo: el stock ya se descontó arriba
+    // (igual que cualquier venta) pero acá no entra dinero a ninguna caja —
+    // por eso se salta por completo el incremento de 'control_cajas'.
+    if (medio != medioConsumoInterno) {
+      String campoIncrementar = 'totalEfectivoARS';
+      if (medio == 'Efectivo USD') campoIncrementar = 'totalEfectivoUSD';
+      if (medio == 'Mercado Pago') campoIncrementar = 'totalMercadoPago';
+      if (medio == 'Tarjeta Débito') campoIncrementar = 'totalTarjetaDebito';
+      if (medio == 'Tarjeta Crédito') campoIncrementar = 'totalTarjetaCredito';
+      if (medio == 'Transferencia Bancaria')
+        campoIncrementar = 'totalTransferencia';
+      if (medio == 'Cuenta Corriente') campoIncrementar = 'totalCtaCte';
+
+      batch.update(_firestore.collection('control_cajas').doc(docCajaId), {
+        campoIncrementar: FieldValue.increment(totalCarrito),
+      });
+    }
 
     if (_mesaSeleccionadaNombre != null) {
       batch.delete(
@@ -1619,6 +2328,8 @@ class _PosCajaPageState extends State<PosCajaPage> {
         _carrito.clear();
         _socioSeleccionadoId = null;
         _socioSeleccionadoPOS = null;
+        _clienteSeleccionadoId = null;
+        _clienteSeleccionadoPOS = null;
         _mesaSeleccionadaNombre = null;
         _reservasPendientesDelSocio = [];
       });
@@ -1674,15 +2385,17 @@ class _PosCajaPageState extends State<PosCajaPage> {
                   margin: const EdgeInsets.only(right: 10),
                   decoration: BoxDecoration(
                     color: esLaSeleccionada
-                        ? Colors.indigo.shade600
-                        : (estaAbierta ? Colors.red.shade50 : Colors.white),
+                        ? OquaColors.petrol
+                        : (estaAbierta
+                              ? OquaColors.dangerSoft
+                              : OquaColors.surface),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: esLaSeleccionada
-                          ? Colors.indigo
+                          ? OquaColors.petrol
                           : (estaAbierta
-                                ? Colors.red.shade300
-                                : Colors.grey.shade300),
+                                ? OquaColors.danger.withValues(alpha: 0.4)
+                                : OquaColors.surfaceBorder),
                       width: esLaSeleccionada ? 2.5 : 1,
                     ),
                   ),
@@ -1696,7 +2409,9 @@ class _PosCajaPageState extends State<PosCajaPage> {
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
-                          color: esLaSeleccionada ? Colors.white : Colors.black,
+                          color: esLaSeleccionada
+                              ? Colors.white
+                              : OquaColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -1712,8 +2427,8 @@ class _PosCajaPageState extends State<PosCajaPage> {
                           color: esLaSeleccionada
                               ? Colors.white70
                               : (estaAbierta
-                                    ? Colors.red.shade800
-                                    : Colors.grey),
+                                    ? OquaColors.danger
+                                    : OquaColors.textSecondary),
                         ),
                       ),
                     ],
@@ -1730,7 +2445,7 @@ class _PosCajaPageState extends State<PosCajaPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       body: Row(
         children: [
           Expanded(
@@ -1778,12 +2493,12 @@ class _PosCajaPageState extends State<PosCajaPage> {
                             value: _sectorCajaSeleccionado,
                             icon: const Icon(
                               Icons.arrow_drop_down_circle_outlined,
-                              color: Color(0xFF0F172A),
+                              color: OquaColors.petrol,
                             ),
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF0F172A),
+                              color: OquaColors.petrol,
                             ),
                             underline: Container(),
                             onChanged: (String? nuevoSector) {
@@ -1821,7 +2536,7 @@ class _PosCajaPageState extends State<PosCajaPage> {
                                 snapshot.data!.docs.isNotEmpty;
 
                             String textoEstado = 'Caja Cerrada';
-                            Color colorEstado = Colors.orange;
+                            Color colorEstado = OquaColors.warning;
                             bool esMiCaja = false;
 
                             if (hayCajaAbierta) {
@@ -1834,11 +2549,11 @@ class _PosCajaPageState extends State<PosCajaPage> {
 
                               if (uidCaja == userActual?.uid) {
                                 textoEstado = 'Abierta (Tu Turno)';
-                                colorEstado = Colors.green;
+                                colorEstado = OquaColors.success;
                                 esMiCaja = true;
                               } else {
                                 textoEstado = 'Bloqueada: $operadorNombre';
-                                colorEstado = Colors.red;
+                                colorEstado = OquaColors.danger;
                               }
                             }
 
@@ -1889,7 +2604,7 @@ class _PosCajaPageState extends State<PosCajaPage> {
                   if (_buscandoReservas)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 8.0),
-                      child: LinearProgressIndicator(color: Colors.orange),
+                      child: LinearProgressIndicator(color: OquaColors.warning),
                     ),
 
                   if (_reservasPendientesDelSocio.isNotEmpty) ...[
@@ -1906,9 +2621,11 @@ class _PosCajaPageState extends State<PosCajaPage> {
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: Colors.orange.shade50,
+                          color: OquaColors.warningSoft,
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.orange.shade300),
+                          border: Border.all(
+                            color: OquaColors.warning.withValues(alpha: 0.4),
+                          ),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1920,7 +2637,7 @@ class _PosCajaPageState extends State<PosCajaPage> {
                                   '🎾 Turno / Reserva Pendiente (${data['origen'] ?? 'Paddle'})',
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.orange.shade900,
+                                    color: OquaColors.warning,
                                   ),
                                 ),
                                 Text(
@@ -1941,7 +2658,7 @@ class _PosCajaPageState extends State<PosCajaPage> {
                                 const SizedBox(width: 12),
                                 ElevatedButton.icon(
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.orange.shade800,
+                                    backgroundColor: OquaColors.warning,
                                   ),
                                   onPressed: () => _cargarReservaAlCarrito(doc),
                                   icon: const Icon(
@@ -1976,123 +2693,198 @@ class _PosCajaPageState extends State<PosCajaPage> {
                         // Inventario) pero antes no se leía acá: un producto
                         // deshabilitado seguía vendible indefinidamente en el
                         // punto de venta.
-                        final docs = snapshot.data!.docs.where((d) {
-                          final data = d.data() as Map<String, dynamic>;
-                          return data['disponible'] != false;
-                        }).toList();
+                        final todosDisponibles = snapshot.data!.docs
+                            .where((d) {
+                              final data = d.data() as Map<String, dynamic>;
+                              return data['disponible'] != false;
+                            })
+                            .map((d) => ProductoBuffetModel.fromFirestore(d))
+                            .toList();
 
-                        return GridView.builder(
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 4,
-                                crossAxisSpacing: 12,
-                                mainAxisSpacing: 12,
-                                childAspectRatio: 0.95,
-                              ),
-                          itemCount: docs.length,
-                          itemBuilder: (context, i) {
-                            final p = ProductoBuffetModel.fromFirestore(
-                              docs[i],
-                            );
-                            // 🎨 Antes: Card+Center+Column con sólo nombre y
-                            // precio, sin ninguna otra señal visual (combo,
-                            // stock bajo, categoría). Ahora la grilla da la
-                            // misma jerarquía y feedback que el resto del
-                            // rediseño (chip de categoría, badge de combo/
-                            // stock bajo, precio como protagonista).
-                            final bool stockBajo =
-                                !p.esCombo && p.stock <= p.stockMinimo;
-                            return Material(
-                              color: AppColors.surface,
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.md,
-                              ),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.md,
+                        final filtro = _filtroProducto.trim().toLowerCase();
+                        final docs = filtro.isEmpty
+                            ? todosDisponibles
+                            : todosDisponibles
+                                  .where(
+                                    (p) =>
+                                        p.nombre.toLowerCase().contains(
+                                          filtro,
+                                        ) ||
+                                        p.codigoBarras.toLowerCase().contains(
+                                          filtro,
+                                        ),
+                                  )
+                                  .toList();
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            TextField(
+                              controller: _filtroProductoCtrl,
+                              decoration: InputDecoration(
+                                hintText:
+                                    'Buscar producto por nombre o escanear código de barras...',
+                                prefixIcon: const Icon(
+                                  Icons.qr_code_scanner_rounded,
                                 ),
-                                onTap: () {
-                                  setState(() {
-                                    _carrito.add({
-                                      'id': p.id,
-                                      'nombre': p.nombre,
-                                      'precio': p.precio,
-                                      'cantidad': 1,
-                                      'es_producto_fisico': true,
-                                    });
-                                  });
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadius.md,
-                                    ),
-                                    border: Border.all(color: AppColors.line),
+                                suffixIcon: _filtroProducto.isEmpty
+                                    ? null
+                                    : IconButton(
+                                        icon: const Icon(Icons.clear),
+                                        onPressed: () {
+                                          _filtroProductoCtrl.clear();
+                                          setState(() => _filtroProducto = '');
+                                        },
+                                      ),
+                                filled: true,
+                                fillColor: OquaColors.surface,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    OquaRadius.md,
                                   ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              p.categoria,
-                                              style: const TextStyle(
-                                                fontSize: 10.5,
-                                                fontWeight: FontWeight.w700,
-                                                color: AppColors.textMuted,
-                                                letterSpacing: 0.3,
+                                  borderSide: BorderSide(
+                                    color: OquaColors.surfaceBorder,
+                                  ),
+                                ),
+                              ),
+                              onChanged: (val) =>
+                                  setState(() => _filtroProducto = val),
+                              onSubmitted: (val) =>
+                                  _procesarEntradaBuscadorProducto(
+                                    val,
+                                    todosDisponibles,
+                                  ),
+                            ),
+                            const SizedBox(height: 12),
+                            Expanded(
+                              child: docs.isEmpty
+                                  ? const Center(
+                                      child: Text(
+                                        'No se encontraron productos.',
+                                      ),
+                                    )
+                                  : GridView.builder(
+                                      gridDelegate:
+                                          const SliverGridDelegateWithFixedCrossAxisCount(
+                                            crossAxisCount: 4,
+                                            crossAxisSpacing: 12,
+                                            mainAxisSpacing: 12,
+                                            childAspectRatio: 0.95,
+                                          ),
+                                      itemCount: docs.length,
+                                      itemBuilder: (context, i) {
+                                        final p = docs[i];
+                                        // 🎨 Antes: Card+Center+Column con sólo nombre y
+                                        // precio, sin ninguna otra señal visual (combo,
+                                        // stock bajo, categoría). Ahora la grilla da la
+                                        // misma jerarquía y feedback que el resto del
+                                        // rediseño (chip de categoría, badge de combo/
+                                        // stock bajo, precio como protagonista).
+                                        final bool stockBajo =
+                                            !p.esCombo &&
+                                            p.stock <= p.stockMinimo;
+                                        return Material(
+                                          color: OquaColors.surface,
+                                          borderRadius: BorderRadius.circular(
+                                            OquaRadius.md,
+                                          ),
+                                          child: InkWell(
+                                            borderRadius: BorderRadius.circular(
+                                              OquaRadius.md,
+                                            ),
+                                            onTap: () =>
+                                                _agregarProductoAlCarrito(p),
+                                            child: Container(
+                                              padding: const EdgeInsets.all(12),
+                                              decoration: BoxDecoration(
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                      OquaRadius.md,
+                                                    ),
+                                                border: Border.all(
+                                                  color:
+                                                      OquaColors.surfaceBorder,
+                                                ),
                                               ),
-                                              overflow: TextOverflow.ellipsis,
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Row(
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .spaceBetween,
+                                                    children: [
+                                                      Expanded(
+                                                        child: Text(
+                                                          p.categoria,
+                                                          style: const TextStyle(
+                                                            fontSize: 10.5,
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                            color: OquaColors
+                                                                .textMuted,
+                                                            letterSpacing: 0.3,
+                                                          ),
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                        ),
+                                                      ),
+                                                      if (p.esCombo)
+                                                        const Icon(
+                                                          Icons
+                                                              .fastfood_rounded,
+                                                          size: 14,
+                                                          color:
+                                                              OquaColors.aqua,
+                                                        )
+                                                      else if (stockBajo)
+                                                        const Icon(
+                                                          Icons
+                                                              .error_outline_rounded,
+                                                          size: 14,
+                                                          color: OquaColors
+                                                              .warning,
+                                                        ),
+                                                    ],
+                                                  ),
+                                                  const SizedBox(height: 6),
+                                                  Expanded(
+                                                    child: Text(
+                                                      p.nombre,
+                                                      maxLines: 2,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: const TextStyle(
+                                                        fontSize: 13.5,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: OquaColors
+                                                            .textPrimary,
+                                                        height: 1.2,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 6),
+                                                  Text(
+                                                    '\$${p.precio.toStringAsFixed(0)}',
+                                                    style: const TextStyle(
+                                                      fontSize: 16,
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      color:
+                                                          OquaColors.deepTeal,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
                                           ),
-                                          if (p.esCombo)
-                                            const Icon(
-                                              Icons.fastfood_rounded,
-                                              size: 14,
-                                              color: AppColors.teal,
-                                            )
-                                          else if (stockBajo)
-                                            const Icon(
-                                              Icons.error_outline_rounded,
-                                              size: 14,
-                                              color: AppColors.warning,
-                                            ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Expanded(
-                                        child: Text(
-                                          p.nombre,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: AppColors.textPrimary,
-                                            height: 1.2,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        '\$${p.precio.toStringAsFixed(0)}',
-                                        style: const TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w800,
-                                          color: AppColors.tealDark,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
+                                        );
+                                      },
+                                    ),
+                            ),
+                          ],
                         );
                       },
                     ),
@@ -2104,9 +2896,11 @@ class _PosCajaPageState extends State<PosCajaPage> {
           Expanded(
             flex: 2,
             child: Container(
-              decoration: const BoxDecoration(
-                color: AppColors.surface,
-                border: Border(left: BorderSide(color: AppColors.line)),
+              decoration: BoxDecoration(
+                color: OquaColors.surface,
+                border: Border(
+                  left: BorderSide(color: OquaColors.surfaceBorder),
+                ),
               ),
               padding: const EdgeInsets.all(24),
               child: Column(
@@ -2116,7 +2910,7 @@ class _PosCajaPageState extends State<PosCajaPage> {
                     children: [
                       const Icon(
                         Icons.receipt_long_rounded,
-                        color: AppColors.navy,
+                        color: OquaColors.petrol,
                         size: 20,
                       ),
                       const SizedBox(width: 8),
@@ -2126,9 +2920,9 @@ class _PosCajaPageState extends State<PosCajaPage> {
                       ),
                       const Spacer(),
                       if (_carrito.isNotEmpty)
-                        StatusBadge(
+                        OquaBadge(
                           label: '${_carrito.length} ítems',
-                          color: AppColors.teal,
+                          color: OquaColors.aqua,
                         ),
                     ],
                   ),
@@ -2142,13 +2936,13 @@ class _PosCajaPageState extends State<PosCajaPage> {
                                 Icon(
                                   Icons.shopping_cart_outlined,
                                   size: 40,
-                                  color: AppColors.textMuted,
+                                  color: OquaColors.textMuted,
                                 ),
                                 const SizedBox(height: 10),
                                 const Text(
                                   'El ticket está vacío',
                                   style: TextStyle(
-                                    color: AppColors.textSecondary,
+                                    color: OquaColors.textSecondary,
                                     fontSize: 13,
                                   ),
                                 ),
@@ -2183,7 +2977,7 @@ class _PosCajaPageState extends State<PosCajaPage> {
                                           Text(
                                             '\$${item['precio']} c/u',
                                             style: const TextStyle(
-                                              color: AppColors.textSecondary,
+                                              color: OquaColors.textSecondary,
                                               fontSize: 12,
                                             ),
                                           ),
@@ -2194,7 +2988,7 @@ class _PosCajaPageState extends State<PosCajaPage> {
                                       visualDensity: VisualDensity.compact,
                                       icon: const Icon(
                                         Icons.edit_rounded,
-                                        color: AppColors.info,
+                                        color: OquaColors.info,
                                         size: 18,
                                       ),
                                       onPressed: () => _editarPrecioItem(i),
@@ -2203,7 +2997,7 @@ class _PosCajaPageState extends State<PosCajaPage> {
                                       visualDensity: VisualDensity.compact,
                                       icon: const Icon(
                                         Icons.delete_outline_rounded,
-                                        color: AppColors.danger,
+                                        color: OquaColors.danger,
                                         size: 18,
                                       ),
                                       onPressed: () =>
@@ -2237,7 +3031,7 @@ class _PosCajaPageState extends State<PosCajaPage> {
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
-                          color: AppColors.textSecondary,
+                          color: OquaColors.textSecondary,
                           letterSpacing: 0.5,
                         ),
                       ),
@@ -2246,7 +3040,7 @@ class _PosCajaPageState extends State<PosCajaPage> {
                         style: const TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.tealDark,
+                          color: OquaColors.deepTeal,
                         ),
                       ),
                     ],

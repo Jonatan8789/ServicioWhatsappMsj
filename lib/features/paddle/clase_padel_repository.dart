@@ -104,8 +104,8 @@ Future<ClasePadelModel> crearClasePadelAtomica({
   final reservaId = idReservaCancha(
     fecha: fecha,
     cancha: cancha,
-    horaInicio: horaInicio,
-    duracionHoras: duracionHoras,
+    horaInicio: horaInicio.toDouble(),
+    duracionHoras: duracionHoras.toDouble(),
   );
 
   // 🎾 La cancha se bloquea con el mismo mecanismo que cualquier reserva
@@ -120,8 +120,8 @@ Future<ClasePadelModel> crearClasePadelAtomica({
       cancha: cancha,
       nombreCliente: 'Clase de Pádel: $nombre ($profesorNombre)',
       fecha: fecha,
-      horaInicio: horaInicio,
-      duracionHoras: duracionHoras,
+      horaInicio: horaInicio.toDouble(),
+      duracionHoras: duracionHoras.toDouble(),
       precio: 0,
       metodoPago: 'Clase de Pádel',
     ),

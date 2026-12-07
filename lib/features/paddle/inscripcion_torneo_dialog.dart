@@ -5,6 +5,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'torneo_categorias.dart';
 import '../../shared/fila_responsiva.dart';
 import '../../shared/mercado_pago_dialog.dart';
+import '../../theme/oqua_colors.dart';
 
 class InscripcionTorneoDialog extends StatefulWidget {
   final String torneoId;
@@ -304,7 +305,7 @@ class _InscripcionTorneoDialogState extends State<InscripcionTorneoDialog> {
 
   @override
   Widget build(BuildContext context) {
-    const primaryColor = Color(0xFF0A3B43);
+    const primaryColor = OquaColors.petrol;
 
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -318,7 +319,7 @@ class _InscripcionTorneoDialogState extends State<InscripcionTorneoDialog> {
           if (widget.nombreTorneo.isNotEmpty)
             Text(
               widget.nombreTorneo,
-              style: const TextStyle(fontSize: 13, color: Colors.grey),
+              style: const TextStyle(fontSize: 13, color: OquaColors.textSecondary),
             ),
         ],
       ),
@@ -487,16 +488,16 @@ class _InscripcionTorneoDialogState extends State<InscripcionTorneoDialog> {
                     margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.orange.shade50,
+                      color: OquaColors.warningSoft,
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.orange.shade300),
+                      border: Border.all(color: OquaColors.warning.withValues(alpha: 0.4)),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Icon(
                           Icons.warning_amber_rounded,
-                          color: Colors.orange.shade800,
+                          color: OquaColors.warning,
                           size: 20,
                         ),
                         const SizedBox(width: 8),
@@ -510,9 +511,9 @@ class _InscripcionTorneoDialogState extends State<InscripcionTorneoDialog> {
                               if (TorneoCategorias.esNivelSuperior(_categoria1, widget.categoriaTorneo)) _categoria1,
                               if (TorneoCategorias.esNivelSuperior(_categoria2, widget.categoriaTorneo)) _categoria2,
                             ].toSet().join(', ')}). Verificá que no corresponda jugar en una categoría más alta.',
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 12.5,
-                              color: Colors.orange.shade900,
+                              color: OquaColors.warning,
                             ),
                           ),
                         ),
@@ -550,9 +551,9 @@ class _InscripcionTorneoDialogState extends State<InscripcionTorneoDialog> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
+                        color: OquaColors.background,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFCBD5E1)),
+                        border: Border.all(color: OquaColors.surfaceBorder),
                       ),
                       child: Column(
                         children: [
@@ -574,7 +575,7 @@ class _InscripcionTorneoDialogState extends State<InscripcionTorneoDialog> {
                               style: const TextStyle(fontSize: 11),
                             ),
                             value: _emitirFacturaFiscal,
-                            activeColor: Colors.indigo,
+                            activeColor: OquaColors.aqua,
                             onChanged: (v) =>
                                 setState(() => _emitirFacturaFiscal = v),
                           ),

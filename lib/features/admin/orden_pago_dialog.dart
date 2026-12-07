@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import '../../shared/fila_responsiva.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class OrdenPagoDialog extends StatefulWidget {
   final Map<String, dynamic> factura;
@@ -42,10 +44,10 @@ class _OrdenPagoDialogState extends State<OrdenPagoDialog> {
     final tipoNumComp =
         '${widget.factura['tipoComprobante']} ${widget.factura['numeroComprobante']}';
 
-    return AlertDialog(
+    return OquaDialog(
       title: Row(
         children: [
-          const Icon(Icons.payments_rounded, color: Colors.green),
+          const Icon(Icons.payments_rounded, color: OquaColors.success),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -94,17 +96,15 @@ class _OrdenPagoDialogState extends State<OrdenPagoDialog> {
                       onChanged: (v) =>
                           _montoAPagar = double.tryParse(v) ?? 0.0,
                     ),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blueGrey.shade100,
-                        foregroundColor: Colors.black87,
-                      ),
+                    OquaButton(
+                      label: 'Pago Total',
+                      outlined: true,
+                      expand: false,
                       onPressed: () {
                         setState(() {
                           _montoAPagar = _saldoPendiente;
                         });
                       },
-                      child: const Text('Pago Total'),
                     ),
                   ],
                 ),
@@ -168,16 +168,12 @@ class _OrdenPagoDialogState extends State<OrdenPagoDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancelar'),
         ),
-        ElevatedButton.icon(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.green.shade700,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          ),
+        OquaButton(
+          label: 'Confirmar Orden de Pago',
+          icon: Icons.check_circle_rounded,
+          expand: false,
+          accentColor: OquaColors.success,
           onPressed: _procesarOrdenDePago,
-          icon: const Icon(Icons.check_circle_rounded),
-          label: const Text('Confirmar Orden de Pago',
-              style: TextStyle(fontWeight: FontWeight.bold)),
         ),
       ],
     );
@@ -188,9 +184,9 @@ class _OrdenPagoDialogState extends State<OrdenPagoDialog> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.teal.shade50,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.teal.shade300),
+        color: OquaColors.mint,
+        borderRadius: BorderRadius.circular(OquaRadius.sm),
+        border: Border.all(color: OquaColors.aqua.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -202,7 +198,7 @@ class _OrdenPagoDialogState extends State<OrdenPagoDialog> {
                   style: const TextStyle(
                       fontWeight: FontWeight.bold, fontSize: 15)),
               Text('CUIT: ${widget.factura['cuitProveedor'] ?? '-'}',
-                  style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                  style: const TextStyle(color: OquaColors.textSecondary, fontSize: 13)),
             ],
           ),
           const Divider(height: 16),
@@ -213,7 +209,7 @@ class _OrdenPagoDialogState extends State<OrdenPagoDialog> {
               Text(
                 'Saldo Pendiente: \$${_saldoPendiente.toStringAsFixed(2)}',
                 style: const TextStyle(
-                    fontWeight: FontWeight.bold, color: Colors.red),
+                    fontWeight: FontWeight.bold, color: OquaColors.danger),
               ),
             ],
           ),

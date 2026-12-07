@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class ConfiguracionPage extends StatefulWidget {
   const ConfiguracionPage({super.key});
@@ -218,12 +220,11 @@ class _ConfiguracionPageState extends State<ConfiguracionPage> {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => OquaDialog(
         title: Text(esEdicion ? 'Modificar en $titulo' : 'Agregar a $titulo'),
         content: TextField(
           controller: _itemController,
           decoration: const InputDecoration(
-            border: OutlineInputBorder(),
             hintText: 'Ej: Pase Libre / Acuagym',
           ),
         ),
@@ -235,11 +236,9 @@ class _ConfiguracionPageState extends State<ConfiguracionPage> {
             },
             child: const Text('Cancelar'),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.teal,
-              foregroundColor: Colors.white,
-            ),
+          OquaButton(
+            label: esEdicion ? 'Actualizar' : 'Guardar',
+            expand: false,
             onPressed: () {
               if (esEdicion) {
                 _modificarItemLista(
@@ -252,7 +251,6 @@ class _ConfiguracionPageState extends State<ConfiguracionPage> {
               }
               Navigator.pop(context);
             },
-            child: Text(esEdicion ? 'Actualizar' : 'Guardar'),
           ),
         ],
       ),
@@ -274,7 +272,7 @@ class _ConfiguracionPageState extends State<ConfiguracionPage> {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => OquaDialog(
         title: Text(
           esEdicion ? 'Modificar Bloque Horario' : 'Nuevo Bloque Horario',
         ),
@@ -286,8 +284,7 @@ class _ConfiguracionPageState extends State<ConfiguracionPage> {
               enabled: !esEdicion,
               decoration: InputDecoration(
                 labelText: 'ID único (Ej: H15)',
-                border: const OutlineInputBorder(),
-                fillColor: esEdicion ? Colors.grey.shade200 : null,
+                fillColor: esEdicion ? OquaColors.surfaceMuted : null,
                 filled: esEdicion,
               ),
             ),
@@ -296,7 +293,6 @@ class _ConfiguracionPageState extends State<ConfiguracionPage> {
               controller: _inicioHorarioController,
               decoration: const InputDecoration(
                 labelText: 'Hora Inicio (Ej: 08:00)',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
@@ -304,7 +300,6 @@ class _ConfiguracionPageState extends State<ConfiguracionPage> {
               controller: _finHorarioController,
               decoration: const InputDecoration(
                 labelText: 'Hora Fin (Ej: 09:00)',
-                border: OutlineInputBorder(),
               ),
             ),
           ],
@@ -319,11 +314,9 @@ class _ConfiguracionPageState extends State<ConfiguracionPage> {
             },
             child: const Text('Cancelar'),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.indigo,
-              foregroundColor: Colors.white,
-            ),
+          OquaButton(
+            label: esEdicion ? 'Actualizar Bloque' : 'Crear Bloque',
+            expand: false,
             onPressed: () {
               if (esEdicion) {
                 _modificarBlockHorario(bloqueExistente);
@@ -332,7 +325,6 @@ class _ConfiguracionPageState extends State<ConfiguracionPage> {
               }
               Navigator.pop(context);
             },
-            child: Text(esEdicion ? 'Actualizar Bloque' : 'Crear Bloque'),
           ),
         ],
       ),
@@ -371,7 +363,7 @@ class _ConfiguracionPageState extends State<ConfiguracionPage> {
                   IconButton(
                     icon: const Icon(
                       Icons.edit_note_rounded,
-                      color: Colors.blue,
+                      color: OquaColors.aqua,
                     ),
                     onPressed: () => _dialogoConstante(
                       titulo,
@@ -380,7 +372,7 @@ class _ConfiguracionPageState extends State<ConfiguracionPage> {
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.red),
+                    icon: const Icon(Icons.delete_outline, color: OquaColors.danger),
                     onPressed: () => _borrarItemLista(documento, items[i]),
                   ),
                 ],
@@ -422,12 +414,12 @@ class _ConfiguracionPageState extends State<ConfiguracionPage> {
                     IconButton(
                       icon: const Icon(
                         Icons.edit_calendar_rounded,
-                        color: Colors.blue,
+                        color: OquaColors.aqua,
                       ),
                       onPressed: () => _dialogoHorario(bloqueExistente: b),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline, color: Colors.red),
+                      icon: const Icon(Icons.delete_outline, color: OquaColors.danger),
                       onPressed: () => _borrarBloqueHorario(b),
                     ),
                   ],
@@ -445,13 +437,8 @@ class _ConfiguracionPageState extends State<ConfiguracionPage> {
     VoidCallback accionAlta,
     Widget listado,
   ) {
-    return Container(
+    return OquaCard(
       padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -463,12 +450,13 @@ class _ConfiguracionPageState extends State<ConfiguracionPage> {
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
+                  color: OquaColors.textPrimary,
                 ),
               ),
               IconButton(
                 icon: const Icon(
                   Icons.add_circle,
-                  color: Colors.teal,
+                  color: OquaColors.aqua,
                   size: 28,
                 ),
                 onPressed: accionAlta,
@@ -479,8 +467,8 @@ class _ConfiguracionPageState extends State<ConfiguracionPage> {
           Expanded(
             child: Container(
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(12),
+                color: OquaColors.surfaceMuted,
+                borderRadius: BorderRadius.circular(OquaRadius.md),
               ),
               child: listado,
             ),
@@ -502,12 +490,12 @@ class _ConfiguracionPageState extends State<ConfiguracionPage> {
             style: TextStyle(
               fontSize: 32,
               fontWeight: FontWeight.bold,
-              color: Color(0xFF0F172A),
+              color: OquaColors.textPrimary,
             ),
           ),
           const Text(
             'Gestioná constantes resguardando la integridad de las relaciones de los socios.',
-            style: TextStyle(color: Colors.grey),
+            style: TextStyle(color: OquaColors.textSecondary),
           ),
           const SizedBox(height: 40),
           Expanded(

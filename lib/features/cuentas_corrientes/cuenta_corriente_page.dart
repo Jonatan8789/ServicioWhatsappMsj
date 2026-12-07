@@ -1,15 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../services/cobro_manual_adelantado_dialog.dart';
+import '../../services/registrar_cobro_cliente_dialog.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class CuentaCorrienteSocioPage extends StatefulWidget {
   final String socioId;
   final String nombreSocio;
+  // 🧾 'socios' (default, sin tocar los call sites existentes) o 'clientes'
+  // — misma pantalla de saldo + historial, sólo cambia la colección leída
+  // y qué diálogo abre "Registrar Cobro" (un Cliente no tiene cuota
+  // mensual, así que usa RegistrarCobroClienteDialog, más simple).
+  final String coleccion;
 
   const CuentaCorrienteSocioPage({
     super.key,
     required this.socioId,
     required this.nombreSocio,
+    this.coleccion = 'socios',
   });
 
   @override
@@ -48,13 +57,8 @@ class _CuentaCorrienteSocioPageState extends State<CuentaCorrienteSocioPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        title: Text('Cuenta Corriente: ${widget.nombreSocio}'),
-        backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF0F172A),
-        elevation: 0,
-      ),
+      backgroundColor: OquaColors.background,
+      appBar: AppBar(title: Text('Cuenta Corriente: ${widget.nombreSocio}')),
       body: Padding(
         padding: const EdgeInsets.all(32.0),
         child: Column(
@@ -65,7 +69,7 @@ class _CuentaCorrienteSocioPageState extends State<CuentaCorrienteSocioPage> {
             // ==========================================
             StreamBuilder<DocumentSnapshot>(
               stream: _firestore
-                  .collection('socios')
+                  .collection(widget.coleccion)
                   .doc(widget.socioId)
                   .snapshots(),
               builder: (context, socioSnapshot) {
@@ -78,9 +82,9 @@ class _CuentaCorrienteSocioPageState extends State<CuentaCorrienteSocioPage> {
                       vertical: 24,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      color: OquaColors.surface,
+                      borderRadius: BorderRadius.circular(OquaRadius.md),
+                      border: Border.all(color: OquaColors.surfaceBorder),
                     ),
                     child: const Center(child: CircularProgressIndicator()),
                   );
@@ -113,17 +117,17 @@ class _CuentaCorrienteSocioPageState extends State<CuentaCorrienteSocioPage> {
                   ),
                   decoration: BoxDecoration(
                     color: tieneDeuda
-                        ? const Color(0xFFFEF2F2)
+                        ? OquaColors.dangerSoft
                         : (saldoAFavor
-                              ? Colors.blue.shade50
-                              : const Color(0xFFF0FDF4)),
-                    borderRadius: BorderRadius.circular(12),
+                              ? OquaColors.infoSoft
+                              : OquaColors.successSoft),
+                    borderRadius: BorderRadius.circular(OquaRadius.md),
                     border: Border.all(
                       color: tieneDeuda
-                          ? Colors.red.shade200
+                          ? OquaColors.danger.withValues(alpha: 0.35)
                           : (saldoAFavor
-                                ? Colors.blue.shade200
-                                : Colors.green.shade200),
+                                ? OquaColors.info.withValues(alpha: 0.35)
+                                : OquaColors.success.withValues(alpha: 0.35)),
                     ),
                   ),
                   child: Row(
@@ -137,14 +141,14 @@ class _CuentaCorrienteSocioPageState extends State<CuentaCorrienteSocioPage> {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: Colors.grey,
+                              color: OquaColors.textSecondary,
                               letterSpacing: 1.1,
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             tieneDeuda
-                                ? 'Socio con Saldo Deudor'
+                                ? 'Saldo Deudor'
                                 : (saldoAFavor
                                       ? 'Saldo a Favor'
                                       : 'Cuenta al Día / Sin Deuda'),
@@ -152,10 +156,10 @@ class _CuentaCorrienteSocioPageState extends State<CuentaCorrienteSocioPage> {
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
                               color: tieneDeuda
-                                  ? Colors.red.shade900
+                                  ? OquaColors.danger
                                   : (saldoAFavor
-                                        ? Colors.blue.shade900
-                                        : Colors.green.shade900),
+                                        ? OquaColors.info
+                                        : OquaColors.success),
                             ),
                           ),
                         ],
@@ -172,32 +176,37 @@ class _CuentaCorrienteSocioPageState extends State<CuentaCorrienteSocioPage> {
                               fontSize: 32,
                               fontWeight: FontWeight.bold,
                               color: tieneDeuda
-                                  ? Colors.red.shade700
+                                  ? OquaColors.danger
                                   : (saldoAFavor
-                                        ? Colors.blue.shade700
-                                        : Colors.green.shade700),
+                                        ? OquaColors.info
+                                        : OquaColors.success),
                             ),
                           ),
                           const SizedBox(width: 20),
-                          ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF0F172A),
-                              foregroundColor: Colors.white,
-                            ),
-                            icon: const Icon(
-                              Icons.point_of_sale_rounded,
-                              size: 18,
-                            ),
-                            label: const Text('Registrar Cobro'),
+                          OquaButton(
+                            label: 'Registrar Cobro',
+                            icon: Icons.point_of_sale_rounded,
+                            expand: false,
                             onPressed: () async {
                               final registrado = await showDialog<bool>(
                                 context: context,
-                                builder: (ctx) => CobroManualAdelantadoDialog(
-                                  socioId: widget.socioId,
-                                  nombreSocio: widget.nombreSocio,
-                                  dniSocio: dniSocio,
-                                  montoSugerido: saldo < 0 ? saldo.abs() : 0.0,
-                                ),
+                                builder: (ctx) => widget.coleccion == 'clientes'
+                                    ? RegistrarCobroClienteDialog(
+                                        clienteId: widget.socioId,
+                                        nombreCliente: widget.nombreSocio,
+                                        dniCliente: dniSocio,
+                                        montoSugerido: saldo < 0
+                                            ? saldo.abs()
+                                            : 0.0,
+                                      )
+                                    : CobroManualAdelantadoDialog(
+                                        socioId: widget.socioId,
+                                        nombreSocio: widget.nombreSocio,
+                                        dniSocio: dniSocio,
+                                        montoSugerido: saldo < 0
+                                            ? saldo.abs()
+                                            : 0.0,
+                                      ),
                               );
                               if (registrado == true && mounted) {
                                 setState(() {});
@@ -217,9 +226,9 @@ class _CuentaCorrienteSocioPageState extends State<CuentaCorrienteSocioPage> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                color: OquaColors.surface,
+                borderRadius: BorderRadius.circular(OquaRadius.md),
+                border: Border.all(color: OquaColors.surfaceBorder),
               ),
               // 📱 Antes era un Row fijo de 3 Expanded — con menos de ~600px
               // de ancho quedan ilegibles. Wrap deja que cada filtro baje de
@@ -306,13 +315,13 @@ class _CuentaCorrienteSocioPageState extends State<CuentaCorrienteSocioPage> {
               child: Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  color: OquaColors.surface,
+                  borderRadius: BorderRadius.circular(OquaRadius.md),
+                  border: Border.all(color: OquaColors.surfaceBorder),
                 ),
                 child: StreamBuilder<QuerySnapshot>(
                   stream: _firestore
-                      .collection('socios')
+                      .collection(widget.coleccion)
                       .doc(widget.socioId)
                       .collection('cuenta_corriente')
                       .orderBy('fecha', descending: true)
@@ -360,7 +369,7 @@ class _CuentaCorrienteSocioPageState extends State<CuentaCorrienteSocioPage> {
                     return ListView.separated(
                       itemCount: docsFiltrados.length,
                       separatorBuilder: (context, index) =>
-                          const Divider(color: Color(0xFFF1F5F9)),
+                          const Divider(color: OquaColors.surfaceMuted),
                       itemBuilder: (context, index) {
                         final data =
                             docsFiltrados[index].data() as Map<String, dynamic>;
@@ -385,33 +394,36 @@ class _CuentaCorrienteSocioPageState extends State<CuentaCorrienteSocioPage> {
                         // registra la cuota mensual con monto POSITIVO y
                         // 'estado': 'Pendiente' — sin este OR, esas cuotas se
                         // veían como un crédito (verde) en vez de una deuda.
-                        final esDeuda = importe < 0 ||
+                        final esDeuda =
+                            importe < 0 ||
                             tipo == 'Cargo / Deuda' ||
                             estado == 'Pendiente';
 
                         return ListTile(
                           leading: CircleAvatar(
                             backgroundColor: esDeuda
-                                ? const Color(0xFFFEE2E2)
-                                : const Color(0xFFDCFCE7),
+                                ? OquaColors.dangerSoft
+                                : OquaColors.successSoft,
                             child: Icon(
                               esDeuda
                                   ? Icons.arrow_upward
                                   : Icons.arrow_downward,
-                              color: esDeuda ? Colors.red : Colors.green,
+                              color: esDeuda
+                                  ? OquaColors.danger
+                                  : OquaColors.success,
                             ),
                           ),
                           title: Text(
                             concepto,
                             style: const TextStyle(
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF1E293B),
+                              color: OquaColors.textPrimary,
                             ),
                           ),
                           subtitle: Text(
                             '${fecha.day}/${fecha.month}/${fecha.year} • Tipo: $tipo',
                             style: const TextStyle(
-                              color: Colors.grey,
+                              color: OquaColors.textSecondary,
                               fontSize: 12,
                             ),
                           ),
@@ -421,8 +433,8 @@ class _CuentaCorrienteSocioPageState extends State<CuentaCorrienteSocioPage> {
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
                               color: esDeuda
-                                  ? Colors.red.shade700
-                                  : Colors.green.shade700,
+                                  ? OquaColors.danger
+                                  : OquaColors.success,
                             ),
                           ),
                         );

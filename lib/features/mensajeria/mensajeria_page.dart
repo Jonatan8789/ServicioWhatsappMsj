@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
 import '../admin/servicio_mensajeria_page.dart';
 import '../socios/socio_model.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class MensajeriaPage extends StatefulWidget {
   final String rolUsuario;
@@ -105,15 +107,12 @@ class _MensajeriaPageState extends State<MensajeriaPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text(
           'Mensajería Multicanal & Notificaciones',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
-        backgroundColor: const Color(0xFF1E293B),
-        foregroundColor: Colors.white,
-        elevation: 0,
         actions: [
           IconButton(
             icon: const Icon(Icons.qr_code_2_rounded),
@@ -180,14 +179,14 @@ class _MensajeriaPageState extends State<MensajeriaPage> {
       children: [
         const Row(
           children: [
-            Icon(Icons.campaign_rounded, color: Colors.blueAccent, size: 28),
+            Icon(Icons.campaign_rounded, color: OquaColors.aqua, size: 28),
             SizedBox(width: 12),
             Text(
               'Nuevo Comunicado Multicanal',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF0F172A),
+                color: OquaColors.textPrimary,
               ),
             ),
           ],
@@ -331,7 +330,7 @@ class _MensajeriaPageState extends State<MensajeriaPage> {
                       border: OutlineInputBorder(),
                       prefixIcon: Icon(
                         Icons.person_search_rounded,
-                        color: Colors.teal,
+                        color: OquaColors.aqua,
                       ),
                     ),
                   );
@@ -348,10 +347,10 @@ class _MensajeriaPageState extends State<MensajeriaPage> {
                   avatar: const Icon(
                     Icons.person,
                     size: 16,
-                    color: Colors.teal,
+                    color: OquaColors.aqua,
                   ),
                   label: Text('${socio['nombre']} (${socio['dni']})'),
-                  backgroundColor: Colors.teal.shade50,
+                  backgroundColor: OquaColors.mint,
                   deleteIcon: const Icon(Icons.close_rounded, size: 16),
                   onDeleted: () {
                     setState(() {
@@ -391,30 +390,11 @@ class _MensajeriaPageState extends State<MensajeriaPage> {
         Row(
           children: [
             Expanded(
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0F172A),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 18),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
+              child: OquaButton(
+                label: 'Procesar Envíos ($_canalSeleccionado)',
+                icon: Icons.send_rounded,
+                loading: _enviando,
                 onPressed: _enviando ? null : _procesarEnvioMulticanal,
-                icon: _enviando
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2,
-                        ),
-                      )
-                    : const Icon(Icons.send_rounded),
-                label: Text(
-                  'Procesar Envíos ($_canalSeleccionado)',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
               ),
             ),
           ],
@@ -422,13 +402,8 @@ class _MensajeriaPageState extends State<MensajeriaPage> {
       ],
     );
 
-    return Container(
+    return OquaCard(
       padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
       child: Form(
         key: _formKey,
         child: conScroll ? SingleChildScrollView(child: contenido) : contenido,
@@ -437,19 +412,18 @@ class _MensajeriaPageState extends State<MensajeriaPage> {
   }
 
   Widget _buildPanelHistorial() {
-    return Container(
+    return OquaCard(
       padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
             'Historial de Avisos Emitidos',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: OquaColors.textPrimary,
+            ),
           ),
           const SizedBox(height: 20),
           Expanded(
@@ -479,19 +453,22 @@ class _MensajeriaPageState extends State<MensajeriaPage> {
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: CircleAvatar(
-                        backgroundColor: Colors.blue.shade50,
+                        backgroundColor: OquaColors.infoSoft,
                         child: Icon(
                           data['canal'] == 'WHATSAPP'
                               ? Icons.chat_rounded
                               : data['canal'] == 'EMAIL'
                               ? Icons.email_rounded
                               : Icons.mark_email_read_rounded,
-                          color: Colors.blueAccent,
+                          color: OquaColors.aqua,
                         ),
                       ),
                       title: Text(
                         data['titulo'] ?? 'Sin título',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: OquaColors.textPrimary,
+                        ),
                       ),
                       subtitle: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -521,7 +498,7 @@ class _MensajeriaPageState extends State<MensajeriaPage> {
                                 DateFormat('dd/MM/yyyy HH:mm').format(fecha),
                                 style: const TextStyle(
                                   fontSize: 11,
-                                  color: Colors.grey,
+                                  color: OquaColors.textSecondary,
                                 ),
                               ),
                             ],

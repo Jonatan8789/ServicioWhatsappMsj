@@ -8,6 +8,8 @@ import 'clase_padel_model.dart';
 import 'clase_padel_repository.dart';
 import 'reserva_cancha_model.dart';
 import 'reserva_cancha_repository.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class GestionClasesPadelPage extends StatefulWidget {
   const GestionClasesPadelPage({super.key});
@@ -64,7 +66,7 @@ class _GestionClasesPadelPageState extends State<GestionClasesPadelPage> {
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
+        builder: (ctx, setModalState) => OquaDialog(
           title: const Text('Nueva clase de pádel'),
           content: SingleChildScrollView(
             child: Column(
@@ -223,7 +225,7 @@ class _GestionClasesPadelPageState extends State<GestionClasesPadelPage> {
     }
     final confirmar = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => OquaDialog(
         title: const Text('¿Eliminar clase?'),
         content: Text('Se va a liberar la cancha "${clase.cancha}" de este horario.'),
         actions: [
@@ -250,8 +252,8 @@ class _GestionClasesPadelPageState extends State<GestionClasesPadelPage> {
         cancha: clase.cancha,
         nombreCliente: clase.nombre,
         fecha: clase.fecha,
-        horaInicio: clase.horaInicio,
-        duracionHoras: clase.duracionHoras,
+        horaInicio: clase.horaInicio.toDouble(),
+        duracionHoras: clase.duracionHoras.toDouble(),
         precio: 0,
         metodoPago: 'Clase de Pádel',
       ),
@@ -270,7 +272,7 @@ class _GestionClasesPadelPageState extends State<GestionClasesPadelPage> {
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
+        builder: (ctx, setModalState) => OquaDialog(
           title: Text('Registrar pago: ${pago.socioNombre}'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -296,7 +298,7 @@ class _GestionClasesPadelPageState extends State<GestionClasesPadelPage> {
                   child: Text(
                     '⚠️ No hay ninguna caja abierta: el pago va a quedar '
                     'registrado, pero no se va a sumar a ningún arqueo.',
-                    style: TextStyle(color: Colors.orange, fontSize: 12),
+                    style: TextStyle(color: OquaColors.warning, fontSize: 12),
                   ),
                 )
               else if (terminales.length > 1)
@@ -383,14 +385,14 @@ class _GestionClasesPadelPageState extends State<GestionClasesPadelPage> {
     );
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text('Clases de Pádel'),
-        backgroundColor: const Color(0xFF0F172A),
-        foregroundColor: Colors.white,
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _crearClase,
+        backgroundColor: OquaColors.aqua,
+        foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
         label: const Text('Nueva clase'),
       ),
@@ -403,7 +405,10 @@ class _GestionClasesPadelPageState extends State<GestionClasesPadelPage> {
               children: [
                 Text(
                   'Fecha: ${_fechaSeleccionada.day}/${_fechaSeleccionada.month}/${_fechaSeleccionada.year}',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: OquaColors.textPrimary,
+                  ),
                 ),
                 TextButton.icon(
                   icon: const Icon(Icons.calendar_month),
@@ -456,9 +461,20 @@ class _GestionClasesPadelPageState extends State<GestionClasesPadelPage> {
 
                 if (clases.isEmpty) {
                   return const Center(
-                    child: Text(
-                      'No hay clases creadas para este día.',
-                      style: TextStyle(color: Colors.grey),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.sports_tennis,
+                          size: 40,
+                          color: OquaColors.textSecondary,
+                        ),
+                        SizedBox(height: 12),
+                        Text(
+                          'No hay clases creadas para este día.',
+                          style: TextStyle(color: OquaColors.textSecondary),
+                        ),
+                      ],
                     ),
                   );
                 }
@@ -482,12 +498,16 @@ class _GestionClasesPadelPageState extends State<GestionClasesPadelPage> {
       child: ExpansionTile(
         title: Text(
           '${c.nombre} · ${c.horaInicio.toString().padLeft(2, '0')}:00 hs',
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            color: OquaColors.textPrimary,
+          ),
         ),
         subtitle: Text(
           '${c.profesorNombre} · ${c.cancha} · ${c.inscriptosIds.length}/${c.cupoMaximo}'
           '${c.listaEsperaIds.isNotEmpty ? ' · ${c.listaEsperaIds.length} en espera' : ''}'
           ' · \$${c.precioPorAlumno.toStringAsFixed(0)}/alumno',
+          style: const TextStyle(color: OquaColors.textSecondary),
         ),
         children: [
           StreamBuilder<QuerySnapshot>(
@@ -514,7 +534,7 @@ class _GestionClasesPadelPageState extends State<GestionClasesPadelPage> {
                       padding: EdgeInsets.all(12),
                       child: Text(
                         'Sin alumnos anotados todavía.',
-                        style: TextStyle(color: Colors.grey),
+                        style: TextStyle(color: OquaColors.textSecondary),
                       ),
                     ),
                   ...List.generate(c.inscriptosIds.length, (idx) {
@@ -525,16 +545,19 @@ class _GestionClasesPadelPageState extends State<GestionClasesPadelPage> {
                       dense: true,
                       leading: Icon(
                         pagado ? Icons.check_circle : Icons.schedule,
-                        color: pagado ? Colors.green : Colors.orange,
+                        color: pagado ? OquaColors.success : OquaColors.warning,
                       ),
-                      title: Text(c.inscriptosNombres[idx]),
+                      title: Text(
+                        c.inscriptosNombres[idx],
+                        style: const TextStyle(color: OquaColors.textPrimary),
+                      ),
                       subtitle: Text(
                         pagado
                             ? 'Pagado${pago?.medioPago != null ? ' (${pago!.medioPago})' : ''}'
                             : 'Pendiente de pago',
                         style: TextStyle(
                           fontSize: 11,
-                          color: pagado ? Colors.green : Colors.orange,
+                          color: pagado ? OquaColors.success : OquaColors.warning,
                         ),
                       ),
                       trailing: Row(
@@ -546,7 +569,7 @@ class _GestionClasesPadelPageState extends State<GestionClasesPadelPage> {
                               child: const Text('Cobrar'),
                             ),
                           IconButton(
-                            icon: const Icon(Icons.close, color: Colors.red),
+                            icon: const Icon(Icons.close, color: OquaColors.danger),
                             tooltip: 'Dar de baja',
                             onPressed: () => _darDeBaja(c, socioId),
                           ),
@@ -557,14 +580,23 @@ class _GestionClasesPadelPageState extends State<GestionClasesPadelPage> {
                   ...List.generate(c.listaEsperaIds.length, (idx) {
                     return ListTile(
                       dense: true,
-                      leading: Text('#${idx + 1}'),
-                      title: Text(c.listaEsperaNombres[idx]),
+                      leading: Text(
+                        '#${idx + 1}',
+                        style: const TextStyle(color: OquaColors.textSecondary),
+                      ),
+                      title: Text(
+                        c.listaEsperaNombres[idx],
+                        style: const TextStyle(color: OquaColors.textPrimary),
+                      ),
                       subtitle: const Text(
                         'En lista de espera',
-                        style: TextStyle(fontSize: 11),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: OquaColors.textSecondary,
+                        ),
                       ),
                       trailing: IconButton(
-                        icon: const Icon(Icons.close, color: Colors.red),
+                        icon: const Icon(Icons.close, color: OquaColors.danger),
                         onPressed: () => _darDeBaja(c, c.listaEsperaIds[idx]),
                       ),
                     );
@@ -574,16 +606,15 @@ class _GestionClasesPadelPageState extends State<GestionClasesPadelPage> {
                     child: Align(
                       alignment: Alignment.centerRight,
                       child: TextButton.icon(
+                        style: TextButton.styleFrom(
+                          foregroundColor: OquaColors.danger,
+                        ),
                         onPressed: () => _eliminarClase(c),
                         icon: const Icon(
                           Icons.delete_outline,
-                          color: Colors.red,
                           size: 18,
                         ),
-                        label: const Text(
-                          'Eliminar clase',
-                          style: TextStyle(color: Colors.red),
-                        ),
+                        label: const Text('Eliminar clase'),
                       ),
                     ),
                   ),

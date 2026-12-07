@@ -4,6 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'socio_dashboard_page.dart';
 import '../profesores/profesor_login_page.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class SocioLoginPage extends StatefulWidget {
   const SocioLoginPage({super.key});
@@ -17,7 +19,7 @@ class _SocioLoginPageState extends State<SocioLoginPage> {
   final _passwordController = TextEditingController();
   bool _cargando = false;
 
-  static const Color primaryColor = Color(0xFF0A3B43);
+  static const Color primaryColor = OquaColors.petrol;
 
   @override
   void dispose() {
@@ -176,7 +178,7 @@ class _SocioLoginPageState extends State<SocioLoginPage> {
                 ),
                 const Text(
                   'Portal Móvil para Socios',
-                  style: TextStyle(color: Colors.grey, fontSize: 14),
+                  style: TextStyle(color: OquaColors.textSecondary, fontSize: 14),
                 ),
                 const SizedBox(height: 36),
                 TextField(
@@ -213,63 +215,32 @@ class _SocioLoginPageState extends State<SocioLoginPage> {
                     ? const CircularProgressIndicator(color: primaryColor)
                     : Column(
                         children: [
-                          ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: primaryColor,
-                              minimumSize: const Size.fromHeight(52),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
+                          OquaButton(
+                            label: 'Ingresar a mi Cuenta',
                             onPressed: _ingresarSocioDNI,
-                            child: const Text(
-                              'Ingresar a mi Cuenta',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
                           ),
                           const SizedBox(height: 20),
                           Row(
                             children: [
-                              Expanded(child: Divider(color: Colors.grey.shade300)),
+                              const Expanded(child: Divider()),
                               Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 12),
                                 child: Text(
                                   'o ingresar con',
                                   style: TextStyle(
-                                    color: Colors.grey.shade600,
+                                    color: OquaColors.textSecondary,
                                     fontSize: 12,
                                   ),
                                 ),
                               ),
-                              Expanded(child: Divider(color: Colors.grey.shade300)),
+                              const Expanded(child: Divider()),
                             ],
                           ),
                           const SizedBox(height: 20),
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(52),
-                              side: BorderSide(color: Colors.grey.shade400),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            icon: const Icon(
-                              Icons.g_mobiledata_rounded,
-                              size: 30,
-                              color: primaryColor,
-                            ),
-                            label: const Text(
-                              'Gmail',
-                              style: TextStyle(
-                                color: Color(0xFF0F172A),
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                              ),
-                            ),
+                          OquaButton(
+                            label: 'Gmail',
+                            icon: Icons.g_mobiledata_rounded,
+                            outlined: true,
                             onPressed: _ingresarConGoogle,
                           ),
                           const SizedBox(height: 20),
@@ -280,9 +251,9 @@ class _SocioLoginPageState extends State<SocioLoginPage> {
                                 builder: (_) => const ProfesorLoginPage(),
                               ),
                             ),
-                            child: Text(
+                            child: const Text(
                               '¿Sos profesor? Ingresá acá',
-                              style: TextStyle(color: Colors.grey.shade700),
+                              style: TextStyle(color: OquaColors.textSecondary),
                             ),
                           ),
                         ],

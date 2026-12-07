@@ -20,6 +20,33 @@ if (!admin.apps.length) {
     admin.initializeApp();
 }
 
+// 🚨 PARCHE DE COMPATIBILIDAD — 'setGlobalOptions' (v2) conviviendo en este
+// mismo archivo con 'functions.https.onCall' (v1) hace que TODAS las
+// callables declaradas con la sintaxis v1 (handler (data, context)) se
+// invoquen en runtime con la convención de Gen 2 / v2: el handler recibe en
+// realidad (request, responseProxy), donde el objeto de la izquierda trae
+// {rawRequest, auth, data, acceptsStreaming} y el de la derecha
+// {sendChunk, signal} — SIN 'context.auth' ni el payload real en 'data'.
+// Esto rompía silenciosamente requireAdmin/requireStaffOperativo (siempre
+// veían context.auth undefined → 'unauthenticated') apenas una función se
+// redeployaba con una versión reciente de 'firebase-functions'.
+// 🚫 Monkeypatchear 'functions.https.onCall' NO funciona: 'https' es un
+// getter de solo lectura del paquete (sin setter), así que reasignar
+// '.onCall' ahí es un no-op silencioso (verificado con un script aislado).
+// Por eso cada una de las ~20 callables llama a este normalizador como
+// primera línea de su cuerpo, reasignando sus propios parámetros 'data'/
+// 'context' (son parámetros normales, reasignables) a la forma real.
+function _normalizarArgsOnCall(arg1, arg2) {
+    const pareceInvocacionV2 = arg1 && typeof arg1 === 'object' &&
+        'data' in arg1 && 'auth' in arg1 &&
+        arg2 && typeof arg2.sendChunk === 'function';
+    if (!pareceInvocacionV2) return { data: arg1, context: arg2 };
+    return {
+        data: arg1.data,
+        context: { auth: arg1.auth, rawRequest: arg1.rawRequest, instanceIdToken: arg1.instanceIdToken },
+    };
+}
+
 // 🚨 notificaciones.js define 'notificarInscripcionTorneo' y
 // 'notificarReservaCancha' (push FCM al inscribirse a un torneo / reservar
 // cancha), pero Firebase sólo despliega lo que exporta el archivo 'main'
@@ -133,6 +160,7 @@ exports.sincronizarCustomClaims = onDocumentWritten('usuarios/{uid}', async (eve
 // que se desplegó). Sin esto, los usuarios viejos seguirían cayendo siempre
 // al get() de respaldo hasta la próxima vez que se les edite el rol.
 exports.backfillCustomClaims = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
     await requireAdmin(context);
     const db = admin.firestore();
     const snap = await db.collection('usuarios').get();
@@ -235,7 +263,17 @@ exports.sincronizarRankingPadelManager = onSchedule({
 });
 
 // 🚀 Endpoint HTTP para sincronización bajo demanda desde Flutter
-exports.sincronizarRankingManual = functions.https.onRequest(async (req, res) => {
+// 🚨 'invoker: public' explícito (API v2) en vez del v1-compat
+// 'functions.https.onRequest' sin opciones: Cloud Run requiere un permiso
+// IAM 'run.invoker' propio para aceptar peticiones no autenticadas a nivel
+// de plataforma (MP/el sitio público llaman esto directo, sin pasar por
+// Firebase Auth). Antes había que otorgarlo A MANO vía 'gcloud run
+// services add-iam-policy-binding' después de cada deploy — y SE PERDÍA en
+// cada redeploy posterior (nueva revisión de Cloud Run sin el binding),
+// rompiendo el webhook de Mercado Pago en silencio cada vez que se tocaba
+// cualquier otra función de este archivo. Declararlo acá hace que Firebase
+// lo mantenga solo en cada deploy, para siempre.
+exports.sincronizarRankingManual = onRequest({ invoker: 'public' }, async (req, res) => {
   try {
     await requireAdminFromRequestHeader(req);
     const procesados = await ejecutarSincronizacionPadelManager();
@@ -354,6 +392,7 @@ function camposServicio(concepto, fechaEmision, periodoDesde, periodoHasta) {
 }
 
 exports.emitirFacturaArca = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
     // esStaffOperativo (no sólo esAdmin): emitir el comprobante de una venta
     // normal en POS es una tarea de cajero, no de configuración fiscal.
     await requireStaffOperativo(context);
@@ -421,6 +460,7 @@ exports.emitirFacturaArca = functions.https.onCall(async (data, context) => {
 });
 
 exports.emitirNotaCreditoDebitoArca = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
     await requireAdmin(context);
     const db = admin.firestore();
     try {
@@ -488,6 +528,7 @@ exports.emitirNotaCreditoDebitoArca = functions.https.onCall(async (data, contex
 });
 
 exports.probarConexionArca = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
     await requireAdmin(context);
     try {
         const cuit = parseInt(data.cuit);
@@ -599,7 +640,135 @@ async function _generarPreferenciaMercadoPago({
     };
 }
 
+// =========================================================================
+// 🏦 QR INTEROPERABLE (MODO / billeteras / apps bancarias) — a diferencia
+// del QR de Checkout Pro (crearCobroMercadoPago, que es un link web que
+// sólo la app de Mercado Pago sabe interpretar), este usa el producto
+// "Cobrar con QR" de MP: la Orders API (/v1/orders, type 'qr') devuelve un
+// string crudo (no una URL) que cumple el estándar de QR interoperable que
+// exige el BCN/BCRA — cualquier billetera adherida (MODO, home banking,
+// etc.) puede leerlo y pagar, no sólo la app de MP. Requiere que la cuenta
+// de MP tenga una Tienda y una Caja (POS) creadas una única vez — ver
+// configurarTiendaYPosMercadoPagoQR más abajo — y guarda el 'external_id'
+// de esa Caja en 'configuraciones_fiscales/mp_reglas.posExternalIdQr'.
+// =========================================================================
+exports.configurarTiendaYPosMercadoPagoQR = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
+    await requireAdmin(context);
+    try {
+        const { nombreTienda, streetName, streetNumber, cityName, stateName, latitude, longitude } = data;
+        if (!nombreTienda || !streetName || !streetNumber || !cityName || !stateName || latitude == null || longitude == null) {
+            return { success: false, error: 'Faltan datos de la tienda (nombre, calle, altura, ciudad, provincia, latitud, longitud).' };
+        }
+
+        const db = admin.firestore();
+        const configSnap = await db.collection('configuraciones_fiscales').doc('mp_reglas').get();
+        if (!configSnap.exists || !configSnap.data().accessToken) {
+            return { success: false, error: 'Falta configurar el Access Token de Mercado Pago primero.' };
+        }
+        const accessToken = configSnap.data().accessToken;
+        const headers = { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' };
+
+        const meRes = await axios.get('https://api.mercadopago.com/users/me', { headers });
+        const userId = meRes.data.id;
+
+        const storeRes = await axios.post(
+            `https://api.mercadopago.com/users/${userId}/stores`,
+            {
+                name: nombreTienda,
+                business_hours: { monday: [{ open: '00:00', close: '23:59' }] },
+                location: {
+                    street_name: streetName,
+                    street_number: streetNumber,
+                    city_name: cityName,
+                    state_name: stateName,
+                    latitude,
+                    longitude,
+                },
+            },
+            { headers }
+        );
+        const storeId = storeRes.data.id;
+
+        const posExternalId = `OQUAPOS${Date.now().toString(36).toUpperCase()}`;
+        const posRes = await axios.post(
+            'https://api.mercadopago.com/v2/pos',
+            {
+                name: 'Caja Principal OQUA',
+                store_id: storeId,
+                external_id: posExternalId,
+                config: { qr: { operating_mode: 'standalone' } },
+            },
+            { headers: { ...headers, 'X-Idempotency-Key': `pos-${userId}-${Date.now()}` } }
+        );
+
+        await db.collection('configuraciones_fiscales').doc('mp_reglas').set({
+            mpUserId: String(userId),
+            storeId: String(storeId),
+            posExternalIdQr: posExternalId,
+        }, { merge: true });
+
+        return { success: true, storeId: String(storeId), posExternalId, posId: posRes.data.id };
+    } catch (error) {
+        const detalle = error.response?.data;
+        return { success: false, error: detalle?.message || detalle?.error || error.message };
+    }
+});
+
+exports.crearCobroMercadoPagoQR = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
+    await requireStaffOperativo(context);
+    try {
+        const { concepto, ruta, campoMonto, campoMedioPago } = data;
+        if (!ruta) return { success: false, error: 'Falta la ruta del comprobante.' };
+
+        const resultado = await _validarYRegistrarCobroMP({
+            ruta, campoMonto, campoMedioPago, concepto, creadoPor: context.auth.uid,
+        });
+        if (resultado.error) return { success: false, error: resultado.error };
+        const { monto, accessToken, cobroRef } = resultado;
+
+        const db = admin.firestore();
+        const configSnap = await db.collection('configuraciones_fiscales').doc('mp_reglas').get();
+        const posExternalId = configSnap.data()?.posExternalIdQr;
+        if (!posExternalId) {
+            return { success: false, error: 'Falta configurar la Tienda y Caja de Mercado Pago (ver Configuración > Mercado Pago).' };
+        }
+
+        const response = await axios.post(
+            'https://api.mercadopago.com/v1/orders',
+            {
+                type: 'qr',
+                total_amount: monto.toFixed(2),
+                external_reference: cobroRef.id,
+                description: (concepto || 'Consumo Aqua & Paddle Club').slice(0, 150),
+                config: { qr: { external_pos_id: posExternalId, mode: 'dynamic' } },
+                transactions: { payments: [{ amount: monto.toFixed(2) }] },
+            },
+            {
+                headers: {
+                    'Authorization': `Bearer ${accessToken}`,
+                    'Content-Type': 'application/json',
+                    'X-Idempotency-Key': cobroRef.id,
+                },
+            }
+        );
+
+        return {
+            success: true,
+            qrData: response.data.type_response?.qr_data,
+            mpOrderId: response.data.id,
+            cobroId: cobroRef.id,
+            ruta,
+        };
+    } catch (error) {
+        const detalle = error.response?.data;
+        return { success: false, error: detalle?.message || detalle?.error || error.message };
+    }
+});
+
 exports.crearCobroMercadoPago = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
     // esStaffOperativo: generar el QR de cobro en POS/canchas/cuotas es
     // parte normal de la operación de caja.
     await requireStaffOperativo(context);
@@ -611,6 +780,48 @@ exports.crearCobroMercadoPago = functions.https.onCall(async (data, context) => 
         });
     } catch (error) {
         return { success: false, error: error.message };
+    }
+});
+
+// =========================================================================
+// 📧 EMAIL — reenvío de comprobantes (ventas_buffet) por mail vía Resend.
+// El PDF se genera en el cliente (Flutter, mismo documento que ya arma
+// para imprimir) y llega acá como base64; el server solo valida permisos
+// y llama a la API de Resend. Mismo criterio que Mercado Pago: las
+// credenciales viven en Firestore ('configuraciones_fiscales/email_reglas'),
+// configurables desde Config. Fiscal > Email, no en env vars de functions.
+// =========================================================================
+exports.enviarComprobantePorEmail = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
+    await requireStaffOperativo(context);
+    try {
+        const { destinatario, pdfBase64, nombreArchivo, asunto } = data;
+        if (!destinatario || !pdfBase64) {
+            return { success: false, error: 'Falta el destinatario o el PDF.' };
+        }
+
+        const db = admin.firestore();
+        const configSnap = await db.collection('configuraciones_fiscales').doc('email_reglas').get();
+        const config = configSnap.data() || {};
+        if (!configSnap.exists || !config.resendApiKey || !config.fromEmail) {
+            return { success: false, error: 'Falta configurar el email remitente y la API Key en Configuración > Email.' };
+        }
+
+        await axios.post(
+            'https://api.resend.com/emails',
+            {
+                from: config.fromEmail,
+                to: [destinatario],
+                subject: asunto || 'Tu comprobante - OQUA Club Deportivo',
+                html: '<p>Adjuntamos tu comprobante de pago.</p>',
+                attachments: [{ filename: nombreArchivo || 'comprobante.pdf', content: pdfBase64 }],
+            },
+            { headers: { 'Authorization': `Bearer ${config.resendApiKey}`, 'Content-Type': 'application/json' } }
+        );
+
+        return { success: true };
+    } catch (error) {
+        return { success: false, error: error.response?.data?.message || error.message };
     }
 });
 
@@ -638,6 +849,7 @@ exports.crearCobroMercadoPago = functions.https.onCall(async (data, context) => 
 // cobro puede ofrecer un selector en vez de pedirle al cajero que tipee un
 // terminal_id de memoria.
 exports.listarTerminalesPosnetMP = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
     await requireStaffOperativo(context);
     try {
         const db = admin.firestore();
@@ -664,6 +876,7 @@ exports.listarTerminalesPosnetMP = functions.https.onCall(async (data, context) 
 // (tarjeta/contactless) directo en el aparato. La confirmación llega por
 // webhookMercadoPagoOrder, igual que el QR llega por webhookMercadoPago.
 exports.crearCobroMercadoPagoPosnet = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
     await requireStaffOperativo(context);
     try {
         const { concepto, ruta, campoMonto, campoMedioPago, terminalId } = data;
@@ -730,6 +943,7 @@ exports.crearCobroMercadoPagoPosnet = functions.https.onCall(async (data, contex
 // equivocó de monto, o para destrabar el 409 already_queued_order_for_terminal
 // de arriba). Sólo funciona mientras la orden siga 'created' o 'at_terminal'.
 exports.cancelarCobroPosnetMP = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
     await requireStaffOperativo(context);
     try {
         const { cobroId } = data;
@@ -769,6 +983,7 @@ exports.cancelarCobroPosnetMP = functions.https.onCall(async (data, context) => 
 // partir de context.auth.uid, para que un socio jamás pueda apuntar a un
 // comprobante ajeno.
 exports.crearCobroMercadoPagoSocio = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
     if (!context.auth) {
         throw new functions.https.HttpsError('unauthenticated', 'Necesitás iniciar sesión para pagar.');
     }
@@ -906,7 +1121,7 @@ async function _aplicarAprobacionCobroMP({ db, cobroRef, cobroData, montoPagado,
     return true;
 }
 
-exports.webhookMercadoPago = functions.https.onRequest(async (req, res) => {
+exports.webhookMercadoPago = onRequest({ invoker: 'public' }, async (req, res) => {
     try {
         const { type, data } = req.body;
         if (type === 'payment' && data && data.id) {
@@ -951,7 +1166,7 @@ exports.webhookMercadoPago = functions.https.onRequest(async (req, res) => {
 // se crea sola: hay que darla de alta a mano en el panel de MP (Tus
 // integraciones > tu app > Webhooks > modo productivo > tópico "Order"),
 // apuntando a la URL de esta función.
-exports.webhookMercadoPagoOrder = functions.https.onRequest(async (req, res) => {
+exports.webhookMercadoPagoOrder = onRequest({ invoker: 'public' }, async (req, res) => {
     try {
         const { type, action, data } = req.body;
         if (type === 'order' && data && data.id) {
@@ -971,7 +1186,7 @@ exports.webhookMercadoPagoOrder = functions.https.onRequest(async (req, res) => 
                             cobroRef,
                             cobroData: cobroSnap.data(),
                             montoPagado,
-                            medioPagoLabel: 'Mercado Pago (Posnet)',
+                            medioPagoLabel: data.type === 'qr' ? 'Mercado Pago (QR Interoperable)' : 'Mercado Pago (Posnet)',
                             mpReferenciaId: data.id,
                         });
                     } else if (['order.canceled', 'order.failed', 'order.expired'].includes(action)) {
@@ -1014,6 +1229,7 @@ exports.webhookMercadoPagoOrder = functions.https.onRequest(async (req, res) => 
 // bridge de WhatsApp sin tener que agregarle un segundo mecanismo de auth
 // ni redeployar server.js en Render.
 exports.notificarWhatsappSocio = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
     if (!context.auth) {
         throw new functions.https.HttpsError('unauthenticated', 'Necesitás iniciar sesión.');
     }
@@ -1078,6 +1294,7 @@ exports.notificarWhatsappSocio = functions.https.onCall(async (data, context) =>
 // 'configuraciones_fiscales' es de lectura sólo-admin — un cajero no podría
 // leerlo directo, así que el gating tiene que vivir del lado del servidor.
 exports.notificarWhatsappAdminASocio = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
     await requireStaffOperativo(context);
     try {
         const { socioId, mensaje, soloSiFlagActivo } = data;
@@ -1312,6 +1529,7 @@ exports.recordatoriosDiarios = onSchedule({
 
 // 🧪 Disparo manual para que el admin pueda probarlo sin esperar al cron.
 exports.enviarRecordatoriosManual = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
     await requireAdmin(context);
     try {
         const resultado = await ejecutarRecordatoriosDiarios();
@@ -1348,19 +1566,62 @@ function _fechaIdStrCancha(fecha) {
     return `${fecha.getFullYear()}-${fecha.getMonth() + 1}-${fecha.getDate()}`;
 }
 
-// 🚨 Mismo formato de id que reserva_cancha_repository.dart /
-// reserva_cancha_screen.dart (Dart interpola enteros sin ceros a la
-// izquierda) — si no coincide exacto, el chequeo de solapamiento de la app
-// no reconocería estos slots como ocupados.
+// 🚨 Mismo formato de id que paddle_ids.dart (idsSlotsCancha/idReservaCancha)
+// — si no coincide exacto, el chequeo de solapamiento de la app no
+// reconocería estos slots como ocupados.
+//
+// 🕐 Media hora (1, 1.5 o 2 horas): horaInicio/duracionHoras ahora pueden
+// traer ".5" (ej. 18.5 = 18:30). El id de cada hora que la reserva cubre
+// ENTERA sigue siendo el clásico "18hs" (idéntico a como se generaba antes
+// de que existiera la media hora — ninguna reserva ni turno fijo viejo
+// necesita migrarse); sólo una media hora suelta en una punta usa el
+// sufijo nuevo "_A" (18:00-18:30) / "_B" (18:30-19:00).
 function _idsOcurrenciaCancha({ fecha, cancha, horaInicio, duracionHoras }) {
     const fechaIdStr = _fechaIdStrCancha(fecha);
     const canchaLimpia = cancha.replace(/ /g, '');
     const slotIds = [];
-    for (let h = horaInicio; h < horaInicio + duracionHoras; h++) {
-        slotIds.push(`${fechaIdStr}_${canchaLimpia}_${h}hs`);
+    let h = horaInicio;
+    const fin = horaInicio + duracionHoras;
+    while (h < fin - 0.001) {
+        const horaEntera = Math.floor(h);
+        const esPrimeraMitad = (h - horaEntera) < 0.25;
+        const cubreHoraCompleta = esPrimeraMitad && (h + 1 <= fin + 0.001);
+        if (cubreHoraCompleta) {
+            slotIds.push(`${fechaIdStr}_${canchaLimpia}_${horaEntera}hs`);
+            h += 1;
+        } else {
+            const mitad = esPrimeraMitad ? 'A' : 'B';
+            slotIds.push(`${fechaIdStr}_${canchaLimpia}_${horaEntera}hs_${mitad}`);
+            h += 0.5;
+        }
     }
     const reservaId = `${fechaIdStr}_${canchaLimpia}_${horaInicio}hs_duracion${duracionHoras}h`;
     return { reservaId, slotIds };
+}
+
+// Para cada media hora que ocupa la reserva, los ids que indicarían que esa
+// media hora ya está tomada (el clásico de hora completa O el específico
+// de esa mitad) — mismo criterio que idsColisionPorMediaHoraCancha en
+// paddle_ids.dart, necesario para que el motor de turnos fijos (que corre
+// acá, en Cloud Functions) respete una reserva de media hora hecha desde
+// la app, y viceversa.
+function _idsColisionOcurrenciaCancha({ fecha, cancha, horaInicio, duracionHoras }) {
+    const fechaIdStr = _fechaIdStrCancha(fecha);
+    const canchaLimpia = cancha.replace(/ /g, '');
+    const grupos = [];
+    let h = horaInicio;
+    const fin = horaInicio + duracionHoras;
+    while (h < fin - 0.001) {
+        const horaEntera = Math.floor(h);
+        const esPrimeraMitad = (h - horaEntera) < 0.25;
+        const mitad = esPrimeraMitad ? 'A' : 'B';
+        grupos.push([
+            `${fechaIdStr}_${canchaLimpia}_${horaEntera}hs`,
+            `${fechaIdStr}_${canchaLimpia}_${horaEntera}hs_${mitad}`,
+        ]);
+        h += 0.5;
+    }
+    return grupos;
 }
 
 // Calcula el precio igual que reserva_cancha_screen.dart (tarifa base por
@@ -1390,9 +1651,9 @@ async function _calcularPrecioCancha(db, { cancha, horaInicio, duracionHoras }) 
     const plusLuz = overrides.precioAdicionalLuz ?? plusLuzGlobal;
 
     let total = 0;
-    for (let h = horaInicio; h < horaInicio + duracionHoras; h++) {
-        total += precioBase;
-        if (h >= horaInicioLuz) total += plusLuz;
+    for (let h = horaInicio; h < horaInicio + duracionHoras - 0.001; h += 0.5) {
+        total += precioBase / 2;
+        if (h >= horaInicioLuz) total += plusLuz / 2;
     }
     return total;
 }
@@ -1411,6 +1672,9 @@ async function _crearOcurrenciaTurnoFijo(db, { turno, fecha, tipo = 'cancha' }) 
     const { reservaId, slotIds } = _idsOcurrenciaCancha({
         fecha, cancha: turno.cancha, horaInicio: turno.horaInicio, duracionHoras: turno.duracionHoras,
     });
+    const gruposColision = _idsColisionOcurrenciaCancha({
+        fecha, cancha: turno.cancha, horaInicio: turno.horaInicio, duracionHoras: turno.duracionHoras,
+    });
     const reservaRef = db.collection('reservas_canchas').doc(reservaId);
     const slotRefs = slotIds.map((id) => db.collection('reservas_canchas_slots').doc(id));
     const fechaUtc = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
@@ -1422,9 +1686,11 @@ async function _crearOcurrenciaTurnoFijo(db, { turno, fecha, tipo = 'cancha' }) 
 
     try {
         await db.runTransaction(async (tx) => {
-            for (const slotRef of slotRefs) {
-                const slotSnap = await tx.get(slotRef);
-                if (slotSnap.exists) throw new Error('OCUPADO');
+            for (const grupo of gruposColision) {
+                for (const id of grupo) {
+                    const slotSnap = await tx.get(db.collection('reservas_canchas_slots').doc(id));
+                    if (slotSnap.exists) throw new Error('OCUPADO');
+                }
             }
 
             if (tipo === 'clase') {
@@ -1444,7 +1710,8 @@ async function _crearOcurrenciaTurnoFijo(db, { turno, fecha, tipo = 'cancha' }) 
                 tx.set(reservaRef, {
                     cancha: turno.cancha,
                     nombreCliente: turno.nombreCliente,
-                    socioId: turno.socioId,
+                    socioId: turno.socioId || null,
+                    clienteId: turno.clienteId || null,
                     fecha: admin.firestore.Timestamp.fromDate(fechaUtc),
                     horaInicio: turno.horaInicio,
                     duracionHoras: turno.duracionHoras,
@@ -1520,13 +1787,19 @@ const _NOMBRES_DIAS_ES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 
 // necesidad de leer nada más que el teléfono. Gateado por
 // 'notifTurnoFijoActivo' (default apagado, mismo criterio de seguridad que
 // 'recordatoriosActivos') para no mandar WhatsApp real mientras se prueba.
-async function _notificarTurnoFijoConfirmado(db, { socioId, cancha, diaSemana, horaInicio }) {
+async function _notificarTurnoFijoConfirmado(db, { socioId, clienteId, cancha, diaSemana, horaInicio }) {
     try {
         const configSnap = await db.collection('configuraciones_fiscales').doc('whatsapp_reglas').get();
         if (!(configSnap.exists && configSnap.data().notifTurnoFijoActivo === true)) return;
 
-        const socioSnap = await db.collection('socios').doc(socioId).get();
-        const telefono = socioSnap.exists ? socioSnap.data().telefono : null;
+        let telefono = null;
+        if (socioId) {
+            const socioSnap = await db.collection('socios').doc(socioId).get();
+            telefono = socioSnap.exists ? socioSnap.data().telefono : null;
+        } else if (clienteId) {
+            const clienteSnap = await db.collection('clientes').doc(clienteId).get();
+            telefono = clienteSnap.exists ? clienteSnap.data().telefono : null;
+        }
         if (!telefono) return;
 
         const dia = _NOMBRES_DIAS_ES[(diaSemana || 1) - 1] || 'esa fecha';
@@ -1542,7 +1815,7 @@ async function _notificarTurnoFijoConfirmado(db, { socioId, cancha, diaSemana, h
     }
 }
 
-async function _crearTurnoRecurrenteCancha({ socioId, nombreCliente, cancha, diaSemana, horaInicio, duracionHoras, creadoPor }) {
+async function _crearTurnoRecurrenteCancha({ socioId, clienteId, nombreCliente, cancha, diaSemana, horaInicio, duracionHoras, creadoPor }) {
     const db = admin.firestore();
     if (!cancha || !diaSemana || diaSemana < 1 || diaSemana > 7 || !horaInicio || !duracionHoras) {
         return { success: false, error: 'Faltan datos del turno fijo (cancha, día, horario o duración).' };
@@ -1553,7 +1826,8 @@ async function _crearTurnoRecurrenteCancha({ socioId, nombreCliente, cancha, dia
     const turnoRef = db.collection('turnos_recurrentes_canchas').doc();
     const turno = {
         id: turnoRef.id,
-        socioId,
+        socioId: socioId || null,
+        clienteId: clienteId || null,
         nombreCliente,
         cancha,
         diaSemana,
@@ -1568,7 +1842,7 @@ async function _crearTurnoRecurrenteCancha({ socioId, nombreCliente, cancha, dia
 
     const { creadas, conflictos } = await _generarOcurrenciasDeUnTurno(db, turno);
 
-    await _notificarTurnoFijoConfirmado(db, { socioId, cancha, diaSemana, horaInicio });
+    await _notificarTurnoFijoConfirmado(db, { socioId, clienteId, cancha, diaSemana, horaInicio });
 
     return {
         success: true,
@@ -1581,12 +1855,13 @@ async function _crearTurnoRecurrenteCancha({ socioId, nombreCliente, cancha, dia
 // Staff: asigna un turno fijo a un socio puntual (elegido en el panel de
 // canchas) — mismo caso de uso que un "abono" arreglado en el mostrador.
 exports.crearTurnoRecurrenteCanchaStaff = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
     await requireStaffOperativo(context);
     try {
-        const { socioId, nombreCliente, cancha, diaSemana, horaInicio, duracionHoras } = data;
-        if (!socioId) return { success: false, error: 'Falta elegir el socio.' };
+        const { socioId, clienteId, nombreCliente, cancha, diaSemana, horaInicio, duracionHoras } = data;
+        if (!socioId && !clienteId) return { success: false, error: 'Falta elegir el socio o cliente.' };
         return await _crearTurnoRecurrenteCancha({
-            socioId, nombreCliente, cancha, diaSemana, horaInicio, duracionHoras, creadoPor: context.auth.uid,
+            socioId, clienteId, nombreCliente, cancha, diaSemana, horaInicio, duracionHoras, creadoPor: context.auth.uid,
         });
     } catch (error) {
         return { success: false, error: error.message };
@@ -1597,6 +1872,7 @@ exports.crearTurnoRecurrenteCanchaStaff = functions.https.onCall(async (data, co
 // criterio de resolución de identidad que crearCobroMercadoPagoSocio (el
 // id del doc 'socios/{id}' no es el uid de Auth).
 exports.crearTurnoRecurrenteCanchaSocio = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
     if (!context.auth) {
         throw new functions.https.HttpsError('unauthenticated', 'Necesitás iniciar sesión.');
     }
@@ -1623,6 +1899,7 @@ exports.crearTurnoRecurrenteCanchaSocio = functions.https.onCall(async (data, co
 // pasaron (si no se borraran esas ocurrencias, el horario seguiría
 // bloqueado para siempre aunque el turno ya esté dado de baja).
 exports.cancelarTurnoRecurrenteCancha = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
     if (!context.auth) {
         throw new functions.https.HttpsError('unauthenticated', 'Necesitás iniciar sesión.');
     }
@@ -1746,6 +2023,7 @@ async function _crearTurnoRecurrenteClasePadel({
 }
 
 exports.crearTurnoRecurrenteClasePadelStaff = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
     await requireStaffOperativo(context);
     try {
         const {
@@ -1768,6 +2046,7 @@ exports.crearTurnoRecurrenteClasePadelStaff = functions.https.onCall(async (data
 // conservador que ya usa el motor de turno fijo de cancha con una reserva
 // ajena ya confirmada.
 exports.cancelarTurnoRecurrenteClasePadel = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
     await requireStaffOperativo(context);
     try {
         const { turnoId } = data;
@@ -1868,7 +2147,7 @@ async function _disponibilidadPadelDia(db, fecha, { horaApertura, horaCierre, nu
     return { fecha: _fechaIdStrCancha(fecha), libres, capacidadTotal };
 }
 
-exports.obtenerDisponibilidadPublicaPadel = functions.https.onRequest(async (req, res) => {
+exports.obtenerDisponibilidadPublicaPadel = onRequest({ invoker: 'public' }, async (req, res) => {
     res.set('Access-Control-Allow-Origin', '*');
     if (req.method === 'OPTIONS') {
         res.set('Access-Control-Allow-Methods', 'GET');
@@ -1932,6 +2211,7 @@ function _idPagoClasePadel(claseId, socioId) {
 }
 
 exports.cancelarInscripcionClasePadelSocio = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
     if (!context.auth) {
         throw new functions.https.HttpsError('unauthenticated', 'Necesitás iniciar sesión.');
     }
@@ -2065,6 +2345,7 @@ exports.cancelarInscripcionClasePadelSocio = functions.https.onCall(async (data,
 // REST API) — el resto (auth, datos del pase, registro en Firestore) ya
 // queda armado.
 exports.generarPaseWallet = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
     if (!context.auth) {
         throw new functions.https.HttpsError(
             'unauthenticated',

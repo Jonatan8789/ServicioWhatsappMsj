@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'tarifa_model.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class TarifasPage extends StatefulWidget {
   const TarifasPage({super.key});
@@ -163,7 +165,7 @@ class _TarifasPageState extends State<TarifasPage> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       body: LayoutBuilder(
         builder: (context, constraints) {
           // 📱 Por debajo de este ancho los formularios de carga y el historial
@@ -217,9 +219,9 @@ class _TarifasPageState extends State<TarifasPage> {
         Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: Colors.amber.shade50,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.amber.shade300),
+            color: OquaColors.warningSoft,
+            borderRadius: BorderRadius.circular(OquaRadius.lg),
+            border: Border.all(color: OquaColors.warning.withValues(alpha: 0.35)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -229,7 +231,7 @@ class _TarifasPageState extends State<TarifasPage> {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF78350F),
+                  color: OquaColors.warning,
                 ),
               ),
               const SizedBox(height: 12),
@@ -247,19 +249,11 @@ class _TarifasPageState extends State<TarifasPage> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.amber.shade800,
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 20,
-                        horizontal: 16,
-                      ),
-                    ),
+                  OquaButton(
+                    label: 'Guardar',
+                    expand: false,
+                    accentColor: OquaColors.warning,
                     onPressed: _guardarMatricula,
-                    child: const Text(
-                      'Guardar',
-                      style: TextStyle(color: Colors.white),
-                    ),
                   ),
                 ],
               ),
@@ -272,9 +266,9 @@ class _TarifasPageState extends State<TarifasPage> {
         Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+            color: OquaColors.surface,
+            borderRadius: BorderRadius.circular(OquaRadius.lg),
+            border: Border.all(color: OquaColors.surfaceBorder),
           ),
           child: Form(
             key: _formKey,
@@ -289,12 +283,13 @@ class _TarifasPageState extends State<TarifasPage> {
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
+                        color: OquaColors.textPrimary,
                       ),
                     ),
                     FilterChip(
                       label: const Text('¿Es Promoción?'),
                       selected: _esPromocion,
-                      selectedColor: Colors.amber.shade200,
+                      selectedColor: OquaColors.warningSoft,
                       onSelected: (val) => setState(() => _esPromocion = val),
                     ),
                   ],
@@ -390,7 +385,7 @@ class _TarifasPageState extends State<TarifasPage> {
                         contentPadding: EdgeInsets.zero,
                         title: const Text(
                           'Vigente Desde:',
-                          style: TextStyle(fontSize: 12, color: Colors.grey),
+                          style: TextStyle(fontSize: 12, color: OquaColors.textSecondary),
                         ),
                         subtitle: Text(
                           DateFormat('dd/MM/yyyy').format(_fechaDesde),
@@ -398,7 +393,7 @@ class _TarifasPageState extends State<TarifasPage> {
                         ),
                         trailing: const Icon(
                           Icons.calendar_today,
-                          color: Colors.teal,
+                          color: OquaColors.aqua,
                         ),
                         onTap: () async {
                           final f = await showDatePicker(
@@ -416,7 +411,7 @@ class _TarifasPageState extends State<TarifasPage> {
                         contentPadding: EdgeInsets.zero,
                         title: const Text(
                           'Vigente Hasta:',
-                          style: TextStyle(fontSize: 12, color: Colors.grey),
+                          style: TextStyle(fontSize: 12, color: OquaColors.textSecondary),
                         ),
                         subtitle: Text(
                           _fechaHasta != null
@@ -426,7 +421,7 @@ class _TarifasPageState extends State<TarifasPage> {
                         ),
                         trailing: const Icon(
                           Icons.event_busy,
-                          color: Colors.orange,
+                          color: OquaColors.warning,
                         ),
                         onTap: () async {
                           final f = await showDatePicker(
@@ -445,16 +440,9 @@ class _TarifasPageState extends State<TarifasPage> {
                 ),
                 const SizedBox(height: 16),
 
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0F172A),
-                    minimumSize: const Size.fromHeight(50),
-                  ),
-                  icon: const Icon(Icons.save, color: Colors.white),
-                  label: const Text(
-                    'Guardar Tarifa / Promoción',
-                    style: TextStyle(color: Colors.white),
-                  ),
+                OquaButton(
+                  label: 'Guardar Tarifa / Promoción',
+                  icon: Icons.save,
                   onPressed: _guardarTarifa,
                 ),
               ],
@@ -469,16 +457,20 @@ class _TarifasPageState extends State<TarifasPage> {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        color: OquaColors.surface,
+        borderRadius: BorderRadius.circular(OquaRadius.lg),
+        border: Border.all(color: OquaColors.surfaceBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
             'Tarifario y Promociones Activas',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: OquaColors.textPrimary,
+            ),
           ),
           const SizedBox(height: 16),
           Expanded(
@@ -522,13 +514,13 @@ class _TarifasPageState extends State<TarifasPage> {
                     return ListTile(
                       leading: CircleAvatar(
                         backgroundColor: esPromo
-                            ? Colors.amber.shade100
-                            : Colors.teal.shade50,
+                            ? OquaColors.warningSoft
+                            : OquaColors.mint,
                         child: Icon(
                           esPromo
                               ? Icons.star_rounded
                               : Icons.price_change_rounded,
-                          color: esPromo ? Colors.amber.shade900 : Colors.teal,
+                          color: esPromo ? OquaColors.warning : OquaColors.aqua,
                         ),
                       ),
                       title: Row(
@@ -545,15 +537,15 @@ class _TarifasPageState extends State<TarifasPage> {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.amber.shade100,
+                                color: OquaColors.warningSoft,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 'PROMO ${t.duracionMeses} MESES',
-                                style: TextStyle(
+                                style: const TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,
-                                  color: Colors.amber.shade900,
+                                  color: OquaColors.warning,
                                 ),
                               ),
                             ),
@@ -565,7 +557,7 @@ class _TarifasPageState extends State<TarifasPage> {
                         '${t.leyendaPromocion != null ? '\n${t.leyendaPromocion}' : ''}',
                       ),
                       trailing: IconButton(
-                        icon: const Icon(Icons.delete, color: Colors.redAccent),
+                        icon: const Icon(Icons.delete, color: OquaColors.danger),
                         onPressed: () => FirebaseFirestore.instance
                             .collection('tarifas')
                             .doc(t.id)

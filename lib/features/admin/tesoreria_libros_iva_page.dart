@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/oqua_colors.dart';
 import 'libro_iva_compras_page.dart';
 import 'libro_iva_ventas_page.dart';
 
@@ -20,13 +21,10 @@ class _TesoreriaLibrosIvaPageState extends State<TesoreriaLibrosIvaPage> {
             'Tesorería - Consolidador Fiscal & Libros IVA',
             style: TextStyle(fontWeight: FontWeight.bold),
           ),
-          backgroundColor: const Color(0xFF1E293B),
-          foregroundColor: Colors.white,
-          elevation: 0,
           bottom: const TabBar(
-            indicatorColor: Colors.tealAccent,
+            indicatorColor: OquaColors.aqua,
             indicatorWeight: 4,
-            labelColor: Colors.tealAccent,
+            labelColor: Colors.white,
             unselectedLabelColor: Colors.white60,
             labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
             tabs: [

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'proveedores_abm_dialog.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class ProveedoresExploradorPadronDialog extends StatefulWidget {
   const ProveedoresExploradorPadronDialog({super.key});
@@ -49,13 +51,14 @@ class _ProveedoresExploradorPadronDialogState
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return OquaDialog(
+      maxWidth: 1400,
       title: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           const Row(
             children: [
-              Icon(Icons.badge_rounded, color: Colors.teal),
+              Icon(Icons.badge_rounded, color: OquaColors.aqua),
               SizedBox(width: 10),
               Text(
                 'Padrón Central de Proveedores & Prestadores',
@@ -63,19 +66,16 @@ class _ProveedoresExploradorPadronDialogState
               ),
             ],
           ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.teal,
-              foregroundColor: Colors.white,
-            ),
+          OquaButton(
+            label: 'Nuevo Proveedor',
+            icon: Icons.person_add_rounded,
+            expand: false,
             onPressed: () {
               showDialog(
                 context: context,
                 builder: (context) => const ProveedoresAbmDialog(),
               );
             },
-            icon: const Icon(Icons.person_add_rounded, size: 18),
-            label: const Text('Nuevo Proveedor'),
           ),
         ],
       ),
@@ -89,8 +89,8 @@ class _ProveedoresExploradorPadronDialogState
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(8),
+                color: OquaColors.surfaceMuted,
+                borderRadius: BorderRadius.circular(OquaRadius.sm),
               ),
               // 📱 Antes era un Row fijo de 4 Expanded — Wrap deja que cada
               // filtro baje de renglón cuando el diálogo se angosta.
@@ -262,7 +262,7 @@ class _ProveedoresExploradorPadronDialogState
                           scrollDirection: Axis.horizontal,
                           child: DataTable(
                             headingRowColor: WidgetStateProperty.all(
-                              const Color(0xFF1E293B),
+                              OquaColors.petrol,
                             ),
                             headingTextStyle: const TextStyle(
                               color: Colors.white,
@@ -290,7 +290,7 @@ class _ProveedoresExploradorPadronDialogState
                                 color: WidgetStateProperty.resolveWith<Color?>((
                                   Set<WidgetState> states,
                                 ) {
-                                  return esActivo ? null : Colors.red.shade50;
+                                  return esActivo ? null : OquaColors.dangerSoft;
                                 }),
                                 cells: [
                                   // Badge de Estado + Toggle Inactivar
@@ -304,15 +304,15 @@ class _ProveedoresExploradorPadronDialogState
                                           esActivo ? 'ACTIVO' : 'INACTIVO',
                                           style: TextStyle(
                                             color: esActivo
-                                                ? Colors.green.shade900
-                                                : Colors.red.shade900,
+                                                ? OquaColors.success
+                                                : OquaColors.danger,
                                             fontWeight: FontWeight.bold,
                                             fontSize: 10,
                                           ),
                                         ),
                                         backgroundColor: esActivo
-                                            ? Colors.green.shade100
-                                            : Colors.red.shade100,
+                                            ? OquaColors.successSoft
+                                            : OquaColors.dangerSoft,
                                         visualDensity: VisualDensity.compact,
                                       ),
                                     ),
@@ -338,7 +338,7 @@ class _ProveedoresExploradorPadronDialogState
                                             data['nombreFantasia'],
                                             style: const TextStyle(
                                               fontSize: 11,
-                                              color: Colors.grey,
+                                              color: OquaColors.textSecondary,
                                             ),
                                           ),
                                       ],
@@ -360,7 +360,7 @@ class _ProveedoresExploradorPadronDialogState
                                           data['jurisdiccionIIBB'] ?? '-',
                                           style: const TextStyle(
                                             fontSize: 10,
-                                            color: Colors.teal,
+                                            color: OquaColors.aqua,
                                             fontWeight: FontWeight.bold,
                                           ),
                                         ),
@@ -395,7 +395,7 @@ class _ProveedoresExploradorPadronDialogState
                                         IconButton(
                                           icon: const Icon(
                                             Icons.edit_rounded,
-                                            color: Colors.blue,
+                                            color: OquaColors.textSecondary,
                                           ),
                                           tooltip: 'Editar Proveedor',
                                           onPressed: () {
@@ -416,8 +416,8 @@ class _ProveedoresExploradorPadronDialogState
                                                 ? Icons.block_rounded
                                                 : Icons.check_circle_rounded,
                                             color: esActivo
-                                                ? Colors.orange.shade800
-                                                : Colors.green,
+                                                ? OquaColors.warning
+                                                : OquaColors.success,
                                           ),
                                           tooltip: esActivo
                                               ? 'Inactivar Proveedor'
@@ -472,8 +472,8 @@ class _ProveedoresExploradorPadronDialogState
         return Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: esActivo ? null : Colors.red.shade50,
-            borderRadius: BorderRadius.circular(8),
+            color: esActivo ? null : OquaColors.dangerSoft,
+            borderRadius: BorderRadius.circular(OquaRadius.sm),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -485,20 +485,20 @@ class _ProveedoresExploradorPadronDialogState
                       esActivo ? 'ACTIVO' : 'INACTIVO',
                       style: TextStyle(
                         color: esActivo
-                            ? Colors.green.shade900
-                            : Colors.red.shade900,
+                            ? OquaColors.success
+                            : OquaColors.danger,
                         fontWeight: FontWeight.bold,
                         fontSize: 10,
                       ),
                     ),
                     backgroundColor: esActivo
-                        ? Colors.green.shade100
-                        : Colors.red.shade100,
+                        ? OquaColors.successSoft
+                        : OquaColors.dangerSoft,
                     visualDensity: VisualDensity.compact,
                   ),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(Icons.edit_rounded, color: Colors.blue),
+                    icon: const Icon(Icons.edit_rounded, color: OquaColors.textSecondary),
                     tooltip: 'Editar Proveedor',
                     onPressed: () {
                       showDialog(
@@ -513,7 +513,7 @@ class _ProveedoresExploradorPadronDialogState
                   IconButton(
                     icon: Icon(
                       esActivo ? Icons.block_rounded : Icons.check_circle_rounded,
-                      color: esActivo ? Colors.orange.shade800 : Colors.green,
+                      color: esActivo ? OquaColors.warning : OquaColors.success,
                     ),
                     tooltip: esActivo
                         ? 'Inactivar Proveedor'
@@ -529,7 +529,7 @@ class _ProveedoresExploradorPadronDialogState
               if ((data['nombreFantasia'] ?? '').toString().isNotEmpty)
                 Text(
                   data['nombreFantasia'],
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  style: const TextStyle(fontSize: 12, color: OquaColors.textSecondary),
                 ),
               const SizedBox(height: 6),
               Wrap(
@@ -539,7 +539,7 @@ class _ProveedoresExploradorPadronDialogState
                   Text('CUIT: ${data['cuit'] ?? '-'}', style: const TextStyle(fontSize: 12)),
                   Text(
                     '${data['condicionIVA'] ?? '-'} • ${data['jurisdiccionIIBB'] ?? '-'}',
-                    style: const TextStyle(fontSize: 12, color: Colors.teal),
+                    style: const TextStyle(fontSize: 12, color: OquaColors.aqua),
                   ),
                   Text(
                     '${data['provincia'] ?? ''} - ${data['localidad'] ?? ''}',

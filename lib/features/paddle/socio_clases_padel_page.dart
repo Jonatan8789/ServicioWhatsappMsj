@@ -3,6 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import '../../shared/mercado_pago_dialog.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 import 'clase_padel_model.dart';
 import 'clase_padel_repository.dart';
 
@@ -129,7 +131,7 @@ class _SocioClasesPadelPageState extends State<SocioClasesPadelPage> {
             padding: EdgeInsets.only(top: 4),
             child: Text(
               '✅ Pago al día',
-              style: TextStyle(color: Colors.green, fontSize: 12),
+              style: TextStyle(color: OquaColors.success, fontSize: 12),
             ),
           );
         }
@@ -140,7 +142,7 @@ class _SocioClasesPadelPageState extends State<SocioClasesPadelPage> {
               Expanded(
                 child: Text(
                   '⏳ Pendiente: \$${pago.monto.toStringAsFixed(0)}',
-                  style: const TextStyle(color: Colors.orange, fontSize: 12),
+                  style: const TextStyle(color: OquaColors.warning, fontSize: 12),
                 ),
               ),
               TextButton.icon(
@@ -175,11 +177,9 @@ class _SocioClasesPadelPageState extends State<SocioClasesPadelPage> {
     );
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text('Clases de Pádel'),
-        backgroundColor: const Color(0xFF0F172A),
-        foregroundColor: Colors.white,
       ),
       body: Column(
         children: [
@@ -190,7 +190,10 @@ class _SocioClasesPadelPageState extends State<SocioClasesPadelPage> {
               children: [
                 Text(
                   'Fecha: ${_fechaSeleccionada.day}/${_fechaSeleccionada.month}/${_fechaSeleccionada.year}',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: OquaColors.textPrimary,
+                  ),
                 ),
                 TextButton.icon(
                   icon: const Icon(Icons.calendar_month),
@@ -244,7 +247,7 @@ class _SocioClasesPadelPageState extends State<SocioClasesPadelPage> {
                   return const Center(
                     child: Text(
                       'No hay clases programadas este día.',
-                      style: TextStyle(color: Colors.grey),
+                      style: TextStyle(color: OquaColors.textSecondary),
                     ),
                   );
                 }
@@ -274,50 +277,44 @@ class _SocioClasesPadelPageState extends State<SocioClasesPadelPage> {
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16,
+                                color: OquaColors.textPrimary,
                               ),
                             ),
                             Text(
                               'Profesor: ${c.profesorNombre} · Cancha: ${c.cancha}',
-                              style: const TextStyle(color: Colors.grey),
+                              style: const TextStyle(color: OquaColors.textSecondary),
                             ),
                             Text(
                               '\$${c.precioPorAlumno.toStringAsFixed(0)} por alumno',
+                              style: const TextStyle(color: OquaColors.textPrimary),
                             ),
                             Text(
                               lugares > 0
                                   ? 'Lugares disponibles: $lugares/${c.cupoMaximo}'
                                   : 'Completo (${c.listaEsperaIds.length} en lista de espera)',
+                              style: TextStyle(
+                                color: lugares > 0
+                                    ? OquaColors.success
+                                    : OquaColors.warning,
+                              ),
                             ),
                             if (inscripto)
                               _buildEstadoPago(c, socioDocId),
                             const SizedBox(height: 8),
                             if (inscripto || enEspera)
-                              SizedBox(
-                                width: double.infinity,
-                                child: OutlinedButton(
-                                  onPressed: () => _cancelar(c),
-                                  child: Text(
-                                    enEspera
-                                        ? 'Salir de la lista de espera'
-                                        : 'Cancelar mi lugar',
-                                  ),
-                                ),
+                              OquaButton(
+                                label: enEspera
+                                    ? 'Salir de la lista de espera'
+                                    : 'Cancelar mi lugar',
+                                outlined: true,
+                                onPressed: () => _cancelar(c),
                               )
                             else
-                              SizedBox(
-                                width: double.infinity,
-                                child: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF0F172A),
-                                    foregroundColor: Colors.white,
-                                  ),
-                                  onPressed: () => _inscribirse(c),
-                                  child: Text(
-                                    lugares > 0
-                                        ? 'Inscribirme'
-                                        : 'Anotarme en lista de espera',
-                                  ),
-                                ),
+                              OquaButton(
+                                label: lugares > 0
+                                    ? 'Inscribirme'
+                                    : 'Anotarme en lista de espera',
+                                onPressed: () => _inscribirse(c),
                               ),
                           ],
                         ),

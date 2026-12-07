@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import '../paddle/paddle_ids.dart';
 import '../paddle/reserva_cancha_model.dart';
 import '../paddle/reserva_cancha_repository.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class SocioReservaPaddlePage extends StatefulWidget {
   final String socioId;
@@ -72,7 +74,7 @@ class _SocioReservaPaddlePageState extends State<SocioReservaPaddlePage> {
     final reservaId = idReservaCancha(
       fecha: _fechaSeleccionada,
       cancha: _canchaSeleccionada!,
-      horaInicio: _horaInicioSeleccionada!,
+      horaInicio: _horaInicioSeleccionada!.toDouble(),
       duracionHoras: 1,
     );
 
@@ -83,7 +85,7 @@ class _SocioReservaPaddlePageState extends State<SocioReservaPaddlePage> {
         nombreCliente: widget.socioNombre,
         socioId: widget.socioId,
         fecha: _fechaSeleccionada,
-        horaInicio: _horaInicioSeleccionada!,
+        horaInicio: _horaInicioSeleccionada!.toDouble(),
         duracionHoras: 1,
         precio:
             _precioBase +
@@ -138,11 +140,9 @@ class _SocioReservaPaddlePageState extends State<SocioReservaPaddlePage> {
     final fechaIdStr = fechaIdStrCancha(_fechaSeleccionada);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text('Reservar Cancha de Pádel'),
-        backgroundColor: const Color(0xFF0A3B43),
-        foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20.0),
@@ -157,7 +157,7 @@ class _SocioReservaPaddlePageState extends State<SocioReservaPaddlePage> {
               child: ListTile(
                 leading: const Icon(
                   Icons.calendar_month,
-                  color: Color(0xFF0A3B43),
+                  color: OquaColors.petrol,
                 ),
                 title: Text(
                   'Fecha: ${DateFormat('dd/MM/yyyy').format(_fechaSeleccionada)}',
@@ -189,9 +189,9 @@ class _SocioReservaPaddlePageState extends State<SocioReservaPaddlePage> {
                 padding: const EdgeInsets.all(16),
                 margin: const EdgeInsets.only(bottom: 20),
                 decoration: BoxDecoration(
-                  color: Colors.teal.shade50,
+                  color: OquaColors.mint,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.teal.shade200),
+                  border: Border.all(color: OquaColors.aqua.withValues(alpha: 0.35)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -204,17 +204,18 @@ class _SocioReservaPaddlePageState extends State<SocioReservaPaddlePage> {
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
+                            color: OquaColors.textPrimary,
                           ),
                         ),
                         Text(
                           'Horario: ${_horaInicioSeleccionada!.toString().padLeft(2, '0')}:00 hs',
-                          style: const TextStyle(color: Colors.blueGrey),
+                          style: const TextStyle(color: OquaColors.textSecondary),
                         ),
                       ],
                     ),
                     const Icon(
                       Icons.check_circle_rounded,
-                      color: Colors.teal,
+                      color: OquaColors.aqua,
                       size: 28,
                     ),
                   ],
@@ -223,7 +224,11 @@ class _SocioReservaPaddlePageState extends State<SocioReservaPaddlePage> {
 
             const Text(
               'Disponibilidad de Canchas',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: OquaColors.textPrimary,
+              ),
             ),
             const SizedBox(height: 12),
 
@@ -262,15 +267,18 @@ class _SocioReservaPaddlePageState extends State<SocioReservaPaddlePage> {
                     return Container(
                       margin: const EdgeInsets.only(bottom: 16),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: OquaColors.surface,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: OquaColors.surfaceBorder),
                       ),
                       child: ExpansionTile(
                         initiallyExpanded: true,
                         title: Text(
                           cancha,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: OquaColors.textPrimary,
+                          ),
                         ),
                         children: [
                           Padding(
@@ -305,17 +313,17 @@ class _SocioReservaPaddlePageState extends State<SocioReservaPaddlePage> {
                                       ),
                                       decoration: BoxDecoration(
                                         color: ocupado
-                                            ? Colors.red.shade50
+                                            ? OquaColors.dangerSoft
                                             : (seleccionado
-                                                  ? const Color(0xFF0A3B43)
-                                                  : Colors.green.shade50),
+                                                  ? OquaColors.petrol
+                                                  : OquaColors.successSoft),
                                         borderRadius: BorderRadius.circular(8),
                                         border: Border.all(
                                           color: ocupado
-                                              ? Colors.red.shade200
+                                              ? OquaColors.danger.withValues(alpha: 0.35)
                                               : (seleccionado
-                                                    ? const Color(0xFF0A3B43)
-                                                    : Colors.green.shade300),
+                                                    ? OquaColors.petrol
+                                                    : OquaColors.success.withValues(alpha: 0.35)),
                                         ),
                                       ),
                                       child: Column(
@@ -326,12 +334,10 @@ class _SocioReservaPaddlePageState extends State<SocioReservaPaddlePage> {
                                               fontSize: 12,
                                               fontWeight: FontWeight.bold,
                                               color: ocupado
-                                                  ? Colors.red.shade800
+                                                  ? OquaColors.danger
                                                   : (seleccionado
                                                         ? Colors.white
-                                                        : Colors
-                                                              .green
-                                                              .shade900),
+                                                        : OquaColors.success),
                                             ),
                                           ),
                                           Text(
@@ -339,12 +345,10 @@ class _SocioReservaPaddlePageState extends State<SocioReservaPaddlePage> {
                                             style: TextStyle(
                                               fontSize: 10,
                                               color: ocupado
-                                                  ? Colors.red.shade600
+                                                  ? OquaColors.danger
                                                   : (seleccionado
                                                         ? Colors.white70
-                                                        : Colors
-                                                              .green
-                                                              .shade700),
+                                                        : OquaColors.success),
                                             ),
                                           ),
                                         ],
@@ -377,20 +381,9 @@ class _SocioReservaPaddlePageState extends State<SocioReservaPaddlePage> {
             ),
             const SizedBox(height: 24),
 
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0A3B43),
-                foregroundColor: Colors.white,
-                minimumSize: const Size.fromHeight(52),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
+            OquaButton(
+              label: 'Confirmar Reserva',
               onPressed: _confirmarReservaSocio,
-              child: const Text(
-                'Confirmar Reserva',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
             ),
           ],
         ),

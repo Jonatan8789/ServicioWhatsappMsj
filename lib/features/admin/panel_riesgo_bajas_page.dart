@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
-import '../../theme/app_theme.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 /// Detecta socios en riesgo de baja combinando dos señales: hace cuánto que
 /// no vienen y si tienen cuota pendiente — para que el club pueda actuar
@@ -213,7 +214,7 @@ class _PanelRiesgoBajasPageState extends State<PanelRiesgoBajasPage> {
     final lista = _filtrados;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text('Panel de Riesgo de Bajas'),
         actions: [
@@ -233,7 +234,7 @@ class _PanelRiesgoBajasPageState extends State<PanelRiesgoBajasPage> {
             const Text(
               'Socios activos que hace tiempo no vienen y/o tienen cuota pendiente — '
               'para contactarlos antes de que se den de baja, no después.',
-              style: TextStyle(color: Colors.grey, fontSize: 13),
+              style: TextStyle(color: OquaColors.textSecondary, fontSize: 13),
             ),
             const SizedBox(height: 16),
             Wrap(
@@ -277,7 +278,7 @@ class _PanelRiesgoBajasPageState extends State<PanelRiesgoBajasPage> {
                 ChoiceChip(
                   label: const Text('⚠️ Ambas señales'),
                   selected: _filtro == 'Ambos',
-                  selectedColor: Colors.red.shade100,
+                  selectedColor: OquaColors.dangerSoft,
                   onSelected: (_) => setState(() => _filtro = 'Ambos'),
                 ),
               ],
@@ -286,7 +287,7 @@ class _PanelRiesgoBajasPageState extends State<PanelRiesgoBajasPage> {
             if (!_cargando && _error == null)
               Text(
                 '${lista.length} socio(s) en riesgo de un total de ${_enRiesgo.length} detectados.',
-                style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                style: const TextStyle(fontWeight: FontWeight.bold, color: OquaColors.textPrimary),
               ),
             const SizedBox(height: 12),
             Expanded(
@@ -298,7 +299,7 @@ class _PanelRiesgoBajasPageState extends State<PanelRiesgoBajasPage> {
                           ? const Center(
                               child: Text(
                                 'Ningún socio activo coincide con este filtro — buena señal.',
-                                style: TextStyle(color: Colors.grey),
+                                style: TextStyle(color: OquaColors.textSecondary),
                               ),
                             )
                           : ListView.separated(
@@ -318,17 +319,21 @@ class _PanelRiesgoBajasPageState extends State<PanelRiesgoBajasPage> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: OquaColors.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: riesgoAlto ? Colors.red.shade300 : const Color(0xFFE2E8F0)),
+        border: Border.all(
+          color: riesgoAlto ? OquaColors.danger.withValues(alpha: 0.35) : OquaColors.surfaceBorder,
+        ),
       ),
       child: Row(
         children: [
           CircleAvatar(
-            backgroundColor: riesgoAlto ? Colors.red.shade50 : Colors.orange.shade50,
+            backgroundColor: riesgoAlto
+                ? OquaColors.dangerSoft
+                : OquaColors.warningSoft,
             child: Icon(
               riesgoAlto ? Icons.priority_high_rounded : Icons.info_outline_rounded,
-              color: riesgoAlto ? Colors.red : Colors.orange,
+              color: riesgoAlto ? OquaColors.danger : OquaColors.warning,
             ),
           ),
           const SizedBox(width: 14),
@@ -343,37 +348,39 @@ class _PanelRiesgoBajasPageState extends State<PanelRiesgoBajasPage> {
                   runSpacing: 6,
                   children: [
                     if (socio.sinAsistenciaReciente)
-                      _chipMotivo('Sin venir hace ${_diasInactividad}+ días', Colors.orange),
+                      _chipMotivo('Sin venir hace ${_diasInactividad}+ días', OquaColors.warning),
                     if (socio.deuda > 0)
-                      _chipMotivo('Cuota pendiente \$${socio.deuda.toStringAsFixed(0)}', Colors.red),
+                      _chipMotivo('Cuota pendiente \$${socio.deuda.toStringAsFixed(0)}', OquaColors.danger),
                   ],
                 ),
               ],
             ),
           ),
           const SizedBox(width: 8),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(foregroundColor: Colors.green.shade700),
+          OquaButton(
+            label: 'WhatsApp',
+            icon: Icons.send_rounded,
+            outlined: true,
+            expand: false,
+            accentColor: OquaColors.success,
             onPressed: () => _avisarPorWhatsapp(socio),
-            icon: const Icon(Icons.send_rounded, size: 16),
-            label: const Text('WhatsApp'),
           ),
         ],
       ),
     );
   }
 
-  Widget _chipMotivo(String texto, MaterialColor color) {
+  Widget _chipMotivo(String texto, Color color) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: color.shade50,
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.shade200),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Text(
         texto,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color.shade800),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color),
       ),
     );
   }

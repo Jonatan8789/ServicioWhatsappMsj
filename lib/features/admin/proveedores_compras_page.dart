@@ -3,6 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../shared/data_explorer.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 import 'nueva_factura_compra_dialog.dart';
 import 'orden_pago_dialog.dart';
 import 'nota_credito_debito_compra_dialog.dart';
@@ -58,20 +60,17 @@ class _ProveedoresComprasPageState extends State<ProveedoresComprasPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text(
           'Gestión de Compras & Proveedores',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
-        backgroundColor: const Color(0xFF1E293B),
-        foregroundColor: Colors.white,
-        elevation: 0,
         actions: [
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.tealAccent,
-              side: const BorderSide(color: Colors.tealAccent, width: 1.5),
+              foregroundColor: OquaColors.aqua,
+              side: const BorderSide(color: OquaColors.aqua, width: 1.5),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
               ),
@@ -102,8 +101,8 @@ class _ProveedoresComprasPageState extends State<ProveedoresComprasPage> {
           const SizedBox(width: 8),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.tealAccent,
-              foregroundColor: const Color(0xFF0F172A),
+              backgroundColor: OquaColors.aqua,
+              foregroundColor: OquaColors.petrol,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
               ),
@@ -179,7 +178,7 @@ class _ProveedoresComprasPageState extends State<ProveedoresComprasPage> {
                         return const Center(
                           child: Text(
                             'No se encontraron comprobantes con los filtros aplicados.',
-                            style: TextStyle(color: Colors.blueGrey),
+                            style: TextStyle(color: OquaColors.textSecondary),
                           ),
                         );
                       }
@@ -249,7 +248,7 @@ class _ProveedoresComprasPageState extends State<ProveedoresComprasPage> {
                               IconButton(
                                 icon: const Icon(
                                   Icons.payments_rounded,
-                                  color: Colors.green,
+                                  color: OquaColors.success,
                                 ),
                                 tooltip: 'Generar Orden de Pago (OP)',
                                 onPressed: () =>
@@ -258,7 +257,7 @@ class _ProveedoresComprasPageState extends State<ProveedoresComprasPage> {
                             IconButton(
                               icon: const Icon(
                                 Icons.assignment_return_rounded,
-                                color: Colors.orange,
+                                color: OquaColors.warning,
                               ),
                               tooltip: 'Generar NC / ND',
                               onPressed: () => _generarNotaCreditoDebito(
@@ -273,7 +272,7 @@ class _ProveedoresComprasPageState extends State<ProveedoresComprasPage> {
                               IconButton(
                                 icon: const Icon(
                                   Icons.attach_file_rounded,
-                                  color: Colors.indigo,
+                                  color: OquaColors.aqua,
                                 ),
                                 tooltip: 'Ver comprobante adjunto',
                                 onPressed: () =>
@@ -294,16 +293,11 @@ class _ProveedoresComprasPageState extends State<ProveedoresComprasPage> {
   }
 
   Widget _construirBarraFiltrosTipoEstado() {
-    return Container(
+    return OquaCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
       child: Row(
         children: [
-          const Icon(Icons.filter_alt_outlined, color: Colors.blueGrey),
+          const Icon(Icons.filter_alt_outlined, color: OquaColors.textSecondary),
           const SizedBox(width: 12),
           DropdownButton<String>(
             value: _filtroTipoComprobante,
@@ -331,7 +325,7 @@ class _ProveedoresComprasPageState extends State<ProveedoresComprasPage> {
           const Spacer(),
           const Text(
             'Últimos 1000 comprobantes • usá "Buscar" y "Rango de fechas" abajo para acotar más',
-            style: TextStyle(fontSize: 11, color: Colors.grey),
+            style: TextStyle(fontSize: 11, color: OquaColors.textSecondary),
           ),
         ],
       ),
@@ -402,7 +396,7 @@ class _ProveedoresComprasPageState extends State<ProveedoresComprasPage> {
     if (mounted) {
       showDialog(
         context: context,
-        builder: (ctx) => AlertDialog(
+        builder: (ctx) => OquaDialog(
           title: const Text('Comprobante Adjunto'),
           content: SelectableText(url),
           actions: [

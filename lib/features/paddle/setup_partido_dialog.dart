@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../theme/oqua_colors.dart';
 import 'padel_score_engine.dart';
 
-const _kFondoOscuro = Color(0xFF0F172A);
+const _kFondoOscuro = OquaColors.petrol;
 
 /// Modal de pre-partido: arma los dos equipos (socio buscado por DNI o
 /// invitado con texto libre), elige modo de juego y cantidad de sets, y
@@ -181,7 +182,7 @@ class _SetupPartidoDialogState extends State<SetupPartidoDialog> {
         children: [
           Text(
             etiqueta,
-            style: const TextStyle(fontSize: 12, color: Colors.grey),
+            style: const TextStyle(fontSize: 12, color: OquaColors.textSecondary),
           ),
           const SizedBox(height: 4),
           Row(
@@ -226,7 +227,7 @@ class _SetupPartidoDialogState extends State<SetupPartidoDialog> {
                     suffixIcon: jugador.esSocio
                         ? const Icon(
                             Icons.verified,
-                            color: Colors.green,
+                            color: OquaColors.success,
                             size: 18,
                           )
                         : null,
@@ -300,7 +301,7 @@ class _SetupPartidoDialogState extends State<SetupPartidoDialog> {
           ),
           Text(
             widget.canchaNombre,
-            style: const TextStyle(fontSize: 13, color: Colors.grey),
+            style: const TextStyle(fontSize: 13, color: OquaColors.textSecondary),
           ),
         ],
       ),

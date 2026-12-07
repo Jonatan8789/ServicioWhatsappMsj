@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'torneo_categorias.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class CrearTorneoPage extends StatefulWidget {
   const CrearTorneoPage({super.key});
@@ -61,7 +63,7 @@ class _CrearTorneoPageState extends State<CrearTorneoPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('¡Torneo creado exitosamente!'),
-            backgroundColor: Color(0xFF0A3B43),
+            backgroundColor: OquaColors.petrol,
           ),
         );
         Navigator.pop(context);
@@ -82,13 +84,9 @@ class _CrearTorneoPageState extends State<CrearTorneoPage> {
 
   @override
   Widget build(BuildContext context) {
-    const Color oquaPrimary = Color(0xFF0A3B43);
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Nuevo Torneo de Pádel'),
-        backgroundColor: oquaPrimary,
-        foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
@@ -97,9 +95,9 @@ class _CrearTorneoPageState extends State<CrearTorneoPage> {
             constraints: const BoxConstraints(maxWidth: 600),
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+              color: OquaColors.surface,
+              borderRadius: BorderRadius.circular(OquaRadius.lg),
+              border: Border.all(color: OquaColors.surfaceBorder),
             ),
             child: Form(
               key: _formKey,
@@ -111,7 +109,7 @@ class _CrearTorneoPageState extends State<CrearTorneoPage> {
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF0F172A),
+                      color: OquaColors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -238,7 +236,7 @@ class _CrearTorneoPageState extends State<CrearTorneoPage> {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF0F172A),
+                      color: OquaColors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -287,29 +285,12 @@ class _CrearTorneoPageState extends State<CrearTorneoPage> {
                   ],
                   const SizedBox(height: 30),
 
-                  _cargando
-                      ? const Center(
-                          child: CircularProgressIndicator(color: oquaPrimary),
-                        )
-                      : ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: oquaPrimary,
-                            foregroundColor: Colors.white,
-                            minimumSize: const Size(double.infinity, 50),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          onPressed: _guardarTorneo,
-                          icon: const Icon(Icons.emoji_events),
-                          label: const Text(
-                            'Publicar Torneo',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-                        ),
+                  OquaButton(
+                    label: 'Publicar Torneo',
+                    icon: Icons.emoji_events,
+                    loading: _cargando,
+                    onPressed: _cargando ? null : _guardarTorneo,
+                  ),
                 ],
               ),
             ),

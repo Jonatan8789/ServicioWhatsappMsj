@@ -10,7 +10,11 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:intl/intl.dart';
 import '../../shared/csv_utils.dart';
 import '../../shared/csv_download.dart';
+import '../../shared/mercado_pago_dialog.dart';
+import '../../shared/medios_pago.dart';
 import '../../services/auditoria_service.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class ExploradorVentasPage extends StatefulWidget {
   const ExploradorVentasPage({Key? key}) : super(key: key);
@@ -173,7 +177,7 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
     }
   }
 
-  Future<void> _mostrarTicketFiscalDialog(Map<String, dynamic> venta) async {
+  Future<void> _mostrarTicketFiscalDialog(Map<String, dynamic> venta, String ventaId) async {
     final bool esFiscal = venta['cae'] != null && venta['cae'] != 'NO_FISCAL_X';
     final int tipoComp = venta['tipoComprobanteLegal'] ?? 11;
     String tipoLetra = 'C';
@@ -193,7 +197,7 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
-            Icon(Icons.receipt_long, color: esFiscal ? Colors.indigo : Colors.amber.shade900),
+            Icon(Icons.receipt_long, color: esFiscal ? OquaColors.aqua : OquaColors.warning),
             const SizedBox(width: 8),
             Expanded(child: Text(esFiscal ? 'Comprobante Fiscal ARCA' : 'Comprobante X (No Fiscal)')),
           ],
@@ -211,21 +215,21 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
                     margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Colors.red.shade50,
+                      color: OquaColors.dangerSoft,
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: Colors.red.shade300),
+                      border: Border.all(color: OquaColors.danger.withValues(alpha: 0.4)),
                     ),
                     child: Text(
                       '⚠️ ${estadoAjuste ?? "ANULADO"}',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red.shade900),
+                      style: const TextStyle(fontWeight: FontWeight.bold, color: OquaColors.danger),
                     ),
                   ),
                 Center(
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    decoration: BoxDecoration(border: Border.all(color: Colors.black, width: 2), borderRadius: BorderRadius.circular(8)),
-                    child: Text(esFiscal ? 'FACTURA $tipoLetra' : 'TICKET X', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                    decoration: BoxDecoration(border: Border.all(color: OquaColors.petrol, width: 2), borderRadius: BorderRadius.circular(8)),
+                    child: Text(esFiscal ? 'FACTURA $tipoLetra' : 'TICKET X', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: OquaColors.textPrimary)),
                   ),
                 ),
                 const Divider(height: 24),
@@ -234,6 +238,12 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
                 Text('Caja / Terminal: ${venta['nombreCajaTerminal'] ?? 'General'}'),
                 if (venta['usuario'] != null) Text('Cajero: ${venta['usuario']}'),
                 Text('Medio de Pago: ${venta['medio_pago'] ?? '-'}'),
+                if ((venta['detalleConsumoInterno'] as String?)?.isNotEmpty ==
+                    true)
+                  Text(
+                    'Detalle: ${venta['detalleConsumoInterno']}',
+                    style: const TextStyle(fontStyle: FontStyle.italic),
+                  ),
                 if (venta['origen_salón'] != null) Text('Origen: ${venta['origen_salón']}'),
                 if (socioData != null)
                   Text('Cliente: ${socioData['nombre'] ?? ''} ${socioData['apellido'] ?? ''} (DNI ${socioData['dni'] ?? '-'})')
@@ -261,9 +271,9 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: esFiscal ? Colors.grey.shade100 : Colors.amber.shade50,
+                    color: esFiscal ? OquaColors.surfaceMuted : OquaColors.warningSoft,
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: esFiscal ? Colors.grey.shade300 : Colors.amber.shade300),
+                    border: Border.all(color: esFiscal ? OquaColors.surfaceBorder : OquaColors.warning.withValues(alpha: 0.4)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -271,7 +281,7 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
                       Text(esFiscal ? 'CAE: ${venta['cae'] ?? 'N/A'}' : 'DOCUMENTO NO FISCAL', style: const TextStyle(fontWeight: FontWeight.bold)),
                       if (esFiscal) Text('Vencimiento CAE: ${venta['vencimientoCae'] ?? 'N/A'}'),
                       const SizedBox(height: 6),
-                      Text(esFiscal ? 'Comprobante Autorizado Electrónicamente por ARCA' : 'Documento de Control Interno sin Validez Fiscal', style: const TextStyle(fontSize: 10, color: Colors.grey)),
+                      Text(esFiscal ? 'Comprobante Autorizado Electrónicamente por ARCA' : 'Documento de Control Interno sin Validez Fiscal', style: const TextStyle(fontSize: 10, color: OquaColors.textSecondary)),
                     ],
                   ),
                 ),
@@ -280,9 +290,9 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: estadoPagoMP == 'Aprobado' ? Colors.blue.shade50 : Colors.grey.shade100,
+                      color: estadoPagoMP == 'Aprobado' ? OquaColors.infoSoft : OquaColors.surfaceMuted,
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: estadoPagoMP == 'Aprobado' ? Colors.blue.shade300 : Colors.grey.shade300),
+                      border: Border.all(color: estadoPagoMP == 'Aprobado' ? OquaColors.info.withValues(alpha: 0.4) : OquaColors.surfaceBorder),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -298,9 +308,9 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: Colors.orange.shade50,
+                      color: OquaColors.warningSoft,
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: Colors.orange.shade300),
+                      border: Border.all(color: OquaColors.warning.withValues(alpha: 0.4)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -320,13 +330,19 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar')),
           if (socioData?['telefono'] != null)
             OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(foregroundColor: Colors.green.shade700),
+              style: OutlinedButton.styleFrom(foregroundColor: OquaColors.success),
               onPressed: () => _reenviarComprobantePorWhatsapp(venta, socioData),
               icon: const Icon(Icons.send_rounded, size: 16),
               label: const Text('Reenviar WhatsApp'),
             ),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(foregroundColor: OquaColors.info),
+            onPressed: () => _enviarComprobantePorEmail(venta, socioData, ventaId),
+            icon: const Icon(Icons.email_rounded, size: 16),
+            label: const Text('Enviar por Email'),
+          ),
           ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0F172A), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: OquaColors.petrol, foregroundColor: Colors.white),
             onPressed: () => _generarEImprimirPdfTicket(venta),
             icon: const Icon(Icons.print, size: 18),
             label: const Text('Imprimir / PDF'),
@@ -337,6 +353,11 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
   }
 
   Future<void> _generarEImprimirPdfTicket(Map<String, dynamic> venta) async {
+    final pdf = _construirDocumentoPdfTicket(venta);
+    await Printing.layoutPdf(onLayout: (PdfPageFormat format) async => pdf.save());
+  }
+
+  pw.Document _construirDocumentoPdfTicket(Map<String, dynamic> venta) {
     final pdf = pw.Document();
     final bool esFiscal = venta['cae'] != null && venta['cae'] != 'NO_FISCAL_X';
     final List items = venta['items'] ?? [];
@@ -384,20 +405,96 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
       ),
     );
 
-    await Printing.layoutPdf(onLayout: (PdfPageFormat format) async => pdf.save());
+    return pdf;
+  }
+
+  Future<void> _enviarComprobantePorEmail(
+    Map<String, dynamic> venta,
+    Map<String, dynamic>? socioData,
+    String ventaId,
+  ) async {
+    final emailCtrl = TextEditingController(text: socioData?['email'] ?? '');
+    final destinatario = await showDialog<String>(
+      context: context,
+      builder: (ctx) => OquaDialog(
+        title: const Text('Enviar comprobante por Email'),
+        content: TextField(
+          controller: emailCtrl,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(
+            labelText: 'Email del destinatario',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, emailCtrl.text.trim()),
+            child: const Text('Enviar'),
+          ),
+        ],
+      ),
+    );
+    if (destinatario == null || destinatario.isEmpty) return;
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enviando comprobante...')),
+      );
+    }
+
+    try {
+      final pdf = _construirDocumentoPdfTicket(venta);
+      final bytes = await pdf.save();
+      final pdfBase64 = base64Encode(bytes);
+
+      final resp = await FirebaseFunctions.instance
+          .httpsCallable('enviarComprobantePorEmail')
+          .call({
+            'destinatario': destinatario,
+            'pdfBase64': pdfBase64,
+            'nombreArchivo': 'comprobante_$ventaId.pdf',
+          });
+
+      if (resp.data['success'] == true) {
+        await registrarAuditoria(
+          accion: 'reenviar_comprobante_email',
+          entidad: 'ventas_buffet',
+          entidadId: ventaId,
+          detalle: {'destinatario': destinatario},
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(backgroundColor: OquaColors.success, content: Text('✅ Comprobante enviado a $destinatario.')),
+          );
+        }
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(backgroundColor: OquaColors.danger, content: Text('❌ ${resp.data['error']}')),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(backgroundColor: OquaColors.danger, content: Text('❌ Error enviando email: $e')),
+        );
+      }
+    }
   }
 
   // ❌ ANULACIÓN DIRECTA DE COMPROBANTE NO FISCAL (TICKET X) SIN NOTA DE CRÉDITO
   Future<void> _anularTicketNoFiscalDirecto(String ventaId, Map<String, dynamic> venta) async {
     final bool? confirmar = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => OquaDialog(
         title: const Text('Anular Comprobante X'),
         content: const Text('¿Confirmás la anulación de este ticket no fiscal? Se reintegrará el stock y se descontará de la caja.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(backgroundColor: OquaColors.danger),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Anular Directamente', style: TextStyle(color: Colors.white)),
           ),
@@ -454,16 +551,95 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('✅ Ticket X anulado y stock reintegrado.'), backgroundColor: Colors.red),
+          const SnackBar(content: Text('✅ Ticket X anulado y stock reintegrado.'), backgroundColor: OquaColors.danger),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('❌ Error anulando ticket: $e'), backgroundColor: Colors.red),
+          SnackBar(content: Text('❌ Error anulando ticket: $e'), backgroundColor: OquaColors.danger),
         );
       }
     }
+  }
+
+  void _mostrarHistorialAuditoria(String ventaId) {
+    showDialog(
+      context: context,
+      builder: (ctx) => OquaDialog(
+        title: const Text('Historial del Comprobante'),
+        content: SizedBox(
+          width: 420,
+          child: StreamBuilder<QuerySnapshot>(
+            stream: _firestore
+                .collection('auditoria_sistema')
+                .where('entidad', isEqualTo: 'ventas_buffet')
+                .where('entidadId', isEqualTo: ventaId)
+                .orderBy('fecha', descending: true)
+                .snapshots(),
+            builder: (context, snapshot) {
+              if (!snapshot.hasData) {
+                return const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              final docs = snapshot.data!.docs;
+              if (docs.isEmpty) {
+                return const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    'No hay movimientos registrados para este comprobante '
+                    '(se creó antes de que existiera esta auditoría, o '
+                    'todavía no tuvo ajustes/anulaciones).',
+                    style: TextStyle(color: OquaColors.textSecondary),
+                  ),
+                );
+              }
+              return ListView.separated(
+                shrinkWrap: true,
+                itemCount: docs.length,
+                separatorBuilder: (_, __) => const Divider(height: 16),
+                itemBuilder: (context, i) {
+                  final d = docs[i].data() as Map<String, dynamic>;
+                  final Timestamp? ts = d['fecha'] as Timestamp?;
+                  final fecha = ts != null
+                      ? DateFormat('dd/MM/yyyy HH:mm').format(ts.toDate())
+                      : '-';
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        d['accion']?.toString() ?? '-',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      Text(
+                        '$fecha · ${d['email'] ?? 'usuario desconocido'}',
+                        style: const TextStyle(fontSize: 12, color: OquaColors.textSecondary),
+                      ),
+                      if (d['detalle'] is Map && (d['detalle'] as Map).isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            (d['detalle'] as Map)
+                                .entries
+                                .map((e) => '${e.key}: ${e.value}')
+                                .join(' · '),
+                            style: const TextStyle(fontSize: 11, color: OquaColors.textSecondary),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar')),
+        ],
+      ),
+    );
   }
 
   void _mostrarDialogoNotaCreditoDebito(String ventaId, Map<String, dynamic> venta) {
@@ -474,7 +650,7 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
+        builder: (ctx, setModalState) => OquaDialog(
           title: const Text('Generar Ajuste Fiscal ARCA (NC / ND)'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -500,7 +676,7 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
                   title: const Text('Reintegrar Productos al Stock Central'),
                   subtitle: const Text('Suma las unidades físicas de vuelta al inventario'),
                   value: reintegrarStock,
-                  activeColor: Colors.teal,
+                  activeColor: OquaColors.aqua,
                   onChanged: (v) => setModalState(() => reintegrarStock = v!),
                 ),
             ],
@@ -508,7 +684,7 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0F172A)),
+              style: ElevatedButton.styleFrom(backgroundColor: OquaColors.petrol),
               onPressed: () async {
                 Navigator.pop(ctx);
                 await _procesarEmitirAjusteArca(
@@ -589,7 +765,7 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(backgroundColor: Colors.green.shade800, content: Text('✅ ${esCredito ? "Nota de Crédito" : "Nota de Débito"} autorizada por ARCA (CAE: ${resData['cae']})')),
+            SnackBar(backgroundColor: OquaColors.success, content: Text('✅ ${esCredito ? "Nota de Crédito" : "Nota de Débito"} autorizada por ARCA (CAE: ${resData['cae']})')),
           );
         }
       } else {
@@ -598,7 +774,7 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(backgroundColor: Colors.red.shade900, content: Text('❌ Error emitiendo NC/ND en ARCA: $e')),
+          SnackBar(backgroundColor: OquaColors.danger, content: Text('❌ Error emitiendo NC/ND en ARCA: $e')),
         );
       }
     }
@@ -607,17 +783,15 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text('Explorador de Ventas & Facturación POS'),
-        backgroundColor: const Color(0xFF0F172A),
-        foregroundColor: Colors.white,
       ),
       body: Column(
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            color: Colors.white,
+            color: OquaColors.surface,
             child: Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -625,8 +799,8 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
               children: [
                 const Text('Estado ARCA: ', style: TextStyle(fontWeight: FontWeight.bold)),
                 ChoiceChip(label: const Text('Todos'), selected: _filtroEstado == 'Todos', onSelected: (_) => setState(() => _filtroEstado = 'Todos')),
-                ChoiceChip(label: const Text('🟢 Fiscalizados'), selected: _filtroEstado == 'Fiscalizados', selectedColor: Colors.green.shade100, onSelected: (_) => setState(() => _filtroEstado = 'Fiscalizados')),
-                ChoiceChip(label: const Text('🔴 Pendientes / No Fiscales'), selected: _filtroEstado == 'Pendientes', selectedColor: Colors.red.shade100, onSelected: (_) => setState(() => _filtroEstado = 'Pendientes')),
+                ChoiceChip(label: const Text('🟢 Fiscalizados'), selected: _filtroEstado == 'Fiscalizados', selectedColor: OquaColors.successSoft, onSelected: (_) => setState(() => _filtroEstado = 'Fiscalizados')),
+                ChoiceChip(label: const Text('🔴 Pendientes / No Fiscales'), selected: _filtroEstado == 'Pendientes', selectedColor: OquaColors.dangerSoft, onSelected: (_) => setState(() => _filtroEstado = 'Pendientes')),
                 const SizedBox(width: 12),
                 SizedBox(
                   width: 200,
@@ -637,16 +811,9 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
                       isDense: true,
                       border: OutlineInputBorder(),
                     ),
-                    items: const [
-                      'Todos',
-                      'Efectivo ARS',
-                      'Efectivo USD',
-                      'Mercado Pago',
-                      'Tarjeta Débito',
-                      'Tarjeta Crédito',
-                      'Transferencia Bancaria',
-                      'Cuenta Corriente',
-                    ].map((m) => DropdownMenuItem(value: m, child: Text(m, style: const TextStyle(fontSize: 13)))).toList(),
+                    items: ['Todos', ...mediosPagoCaja]
+                        .map((m) => DropdownMenuItem(value: m, child: Text(m, style: const TextStyle(fontSize: 13))))
+                        .toList(),
                     onChanged: (v) => setState(() => _filtroMedioPago = v!),
                   ),
                 ),
@@ -749,8 +916,8 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
                         borderRadius: BorderRadius.circular(12),
                         side: BorderSide(
                           color: anulado
-                              ? Colors.grey.shade400
-                              : (fiscalizado ? Colors.green.shade300 : Colors.red.shade300),
+                              ? OquaColors.surfaceBorder
+                              : (fiscalizado ? OquaColors.success.withValues(alpha: 0.35) : OquaColors.danger.withValues(alpha: 0.35)),
                           width: 1.5,
                         ),
                       ),
@@ -767,7 +934,7 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
                                     children: [
                                       Icon(
                                         fiscalizado ? Icons.check_circle_rounded : Icons.info_outline_rounded,
-                                        color: fiscalizado ? Colors.green : Colors.orange,
+                                        color: fiscalizado ? OquaColors.success : OquaColors.warning,
                                       ),
                                       const SizedBox(width: 8),
                                       Flexible(
@@ -789,18 +956,18 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
                                     child: Icon(
                                       estadoPagoMP == 'Aprobado' ? Icons.qr_code_2_rounded : Icons.hourglass_top_rounded,
                                       size: 18,
-                                      color: estadoPagoMP == 'Aprobado' ? Colors.blue : Colors.grey,
+                                      color: estadoPagoMP == 'Aprobado' ? OquaColors.info : OquaColors.textSecondary,
                                     ),
                                   ),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                   decoration: BoxDecoration(
                                     color: anulado
-                                        ? Colors.grey.shade200
-                                        : (fiscalizado ? Colors.green.shade50 : Colors.orange.shade50),
+                                        ? OquaColors.surfaceMuted
+                                        : (fiscalizado ? OquaColors.successSoft : OquaColors.warningSoft),
                                     borderRadius: BorderRadius.circular(6),
                                     border: Border.all(
-                                      color: anulado ? Colors.grey.shade500 : (fiscalizado ? Colors.green : Colors.orange),
+                                      color: anulado ? OquaColors.textSecondary.withValues(alpha: 0.4) : (fiscalizado ? OquaColors.success : OquaColors.warning),
                                     ),
                                   ),
                                   child: Text(
@@ -809,44 +976,77 @@ class _ExploradorVentasPageState extends State<ExploradorVentasPage> {
                                       fontSize: 11,
                                       fontWeight: FontWeight.bold,
                                       color: anulado
-                                          ? Colors.grey.shade800
-                                          : (fiscalizado ? Colors.green.shade900 : Colors.orange.shade900),
+                                          ? OquaColors.textSecondary
+                                          : (fiscalizado ? OquaColors.success : OquaColors.warning),
                                     ),
                                   ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 6),
-                            Text('Detalle: $detalleItems', style: const TextStyle(color: Colors.grey, fontSize: 13)),
+                            Text('Detalle: $detalleItems', style: const TextStyle(color: OquaColors.textSecondary, fontSize: 13)),
+                            if ((venta['detalleConsumoInterno'] as String?)
+                                    ?.isNotEmpty ==
+                                true)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  '¿Para quién/qué fue?: ${venta['detalleConsumoInterno']}',
+                                  style: const TextStyle(
+                                    color: OquaColors.textSecondary,
+                                    fontSize: 13,
+                                    fontStyle: FontStyle.italic,
+                                  ),
+                                ),
+                              ),
                             const Divider(height: 20),
 
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
+                            Wrap(
+                              alignment: WrapAlignment.end,
+                              spacing: 8,
+                              runSpacing: 8,
                               children: [
+                                OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(foregroundColor: OquaColors.textSecondary),
+                                  onPressed: () => _mostrarHistorialAuditoria(doc.id),
+                                  icon: const Icon(Icons.history_rounded, size: 16),
+                                  label: const Text('Historial'),
+                                ),
+                                if (!anulado &&
+                                    estadoPagoMP != null &&
+                                    estadoPagoMP != 'Aprobado')
+                                  OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(foregroundColor: OquaColors.info),
+                                    onPressed: () => mostrarDialogoCobroMercadoPago(
+                                      context,
+                                      ruta: 'ventas_buffet/${doc.id}',
+                                      concepto: 'Venta pendiente de cobro',
+                                    ),
+                                    icon: const Icon(Icons.qr_code_2_rounded, size: 16),
+                                    label: const Text('Cobrar con Mercado Pago'),
+                                  ),
                                 if (fiscalizado) ...[
                                   OutlinedButton.icon(
-                                    style: OutlinedButton.styleFrom(foregroundColor: Colors.indigo),
-                                    onPressed: () => _mostrarTicketFiscalDialog(venta),
+                                    style: OutlinedButton.styleFrom(foregroundColor: OquaColors.aqua),
+                                    onPressed: () => _mostrarTicketFiscalDialog(venta, doc.id),
                                     icon: const Icon(Icons.print_rounded, size: 16),
                                     label: const Text('Ver / Reimprimir Ticket'),
                                   ),
-                                  const SizedBox(width: 8),
                                   ElevatedButton.icon(
-                                    style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade800, foregroundColor: Colors.white),
+                                    style: ElevatedButton.styleFrom(backgroundColor: OquaColors.danger, foregroundColor: Colors.white),
                                     onPressed: anulado ? null : () => _mostrarDialogoNotaCreditoDebito(doc.id, venta),
                                     icon: const Icon(Icons.assignment_return_rounded, size: 16),
                                     label: const Text('Generar NC / ND (ARCA)'),
                                   ),
                                 ] else ...[
                                   OutlinedButton.icon(
-                                    style: OutlinedButton.styleFrom(foregroundColor: Colors.indigo),
-                                    onPressed: () => _mostrarTicketFiscalDialog(venta),
+                                    style: OutlinedButton.styleFrom(foregroundColor: OquaColors.aqua),
+                                    onPressed: () => _mostrarTicketFiscalDialog(venta, doc.id),
                                     icon: const Icon(Icons.print_rounded, size: 16),
                                     label: const Text('Ver Ticket X'),
                                   ),
-                                  const SizedBox(width: 8),
                                   ElevatedButton.icon(
-                                    style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade800, foregroundColor: Colors.white),
+                                    style: ElevatedButton.styleFrom(backgroundColor: OquaColors.danger, foregroundColor: Colors.white),
                                     onPressed: anulado ? null : () => _anularTicketNoFiscalDirecto(doc.id, venta),
                                     icon: const Icon(Icons.cancel_rounded, size: 16),
                                     label: const Text('Anular Venta Directa (Sin NC)'),

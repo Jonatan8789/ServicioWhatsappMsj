@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../../theme/oqua_colors.dart';
 import '../socios/socio_model.dart';
 import 'andarivel_reserva_model.dart';
 import 'andarivel_reserva_repository.dart';
@@ -52,12 +53,17 @@ class _SocioReservaAndarivelPageState
     try {
       final user = FirebaseAuth.instance.currentUser;
       if (user != null) {
-        final docSocio = await _firestore
+        // 🚨 El id del documento 'socios/{id}' NO es el uid de Auth — son
+        // altas migradas/creadas por el admin con id propio, vinculadas
+        // recién después vía el campo 'usuarioUid'. Ver el mismo comentario
+        // en reserva_cancha_screen.dart.
+        final querySocio = await _firestore
             .collection('socios')
-            .doc(user.uid)
+            .where('usuarioUid', isEqualTo: user.uid)
+            .limit(1)
             .get();
-        if (docSocio.exists) {
-          _socio = SocioModel.fromFirestore(docSocio);
+        if (querySocio.docs.isNotEmpty) {
+          _socio = SocioModel.fromFirestore(querySocio.docs.first);
           _nombreSocio = _socio!.nombre;
         }
       }
@@ -111,18 +117,15 @@ class _SocioReservaAndarivelPageState
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    // 🏊 Semáforo sanitario: sin Apto Médico o revisión de
-    // pediculosis/micosis vigentes, no se puede reservar andarivel.
+    // 🏊 Semáforo sanitario: sin Apto Médico vigente no se puede reservar
+    // andarivel. (El chequeo de pediculosis/micosis está deshabilitado por
+    // ahora, ver semaforoSanitarioNatatorioOk en socio_model.dart.)
     if (_socio == null || !semaforoSanitarioNatatorioOk(_socio!)) {
       final aptoOk = _socio != null &&
           vencimientoVigente(_socio!.vencimientoAptoMedico);
-      final sanitarioOk = _socio != null &&
-          vencimientoVigente(_socio!.vencimientoPediculosisMicosis);
       return Scaffold(
         appBar: AppBar(
           title: const Text('Reservar Andarivel'),
-          backgroundColor: const Color(0xFF0F172A),
-          foregroundColor: Colors.white,
         ),
         body: Center(
           child: Padding(
@@ -133,7 +136,7 @@ class _SocioReservaAndarivelPageState
                 const Icon(
                   Icons.health_and_safety_rounded,
                   size: 64,
-                  color: Colors.red,
+                  color: OquaColors.danger,
                 ),
                 const SizedBox(height: 16),
                 const Text(
@@ -147,15 +150,10 @@ class _SocioReservaAndarivelPageState
                     '• Tu Apto Médico está vencido o no está cargado.',
                     textAlign: TextAlign.center,
                   ),
-                if (!sanitarioOk)
-                  const Text(
-                    '• Tu revisión de pediculosis/micosis está vencida o no está cargada.',
-                    textAlign: TextAlign.center,
-                  ),
                 const SizedBox(height: 12),
                 const Text(
                   'Acercate a recepción para regularizarlo.',
-                  style: TextStyle(color: Colors.grey),
+                  style: TextStyle(color: OquaColors.textSecondary),
                   textAlign: TextAlign.center,
                 ),
               ],
@@ -166,11 +164,9 @@ class _SocioReservaAndarivelPageState
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text('Reservar Andarivel'),
-        backgroundColor: const Color(0xFF0F172A),
-        foregroundColor: Colors.white,
       ),
       body: Column(
         children: [
@@ -181,7 +177,10 @@ class _SocioReservaAndarivelPageState
               children: [
                 Text(
                   'Fecha: ${_fechaSeleccionada.day}/${_fechaSeleccionada.month}/${_fechaSeleccionada.year}',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: OquaColors.textPrimary,
+                  ),
                 ),
                 TextButton.icon(
                   icon: const Icon(Icons.calendar_month),
@@ -232,12 +231,13 @@ class _SocioReservaAndarivelPageState
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16,
+                                color: OquaColors.textPrimary,
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 6),
                             Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
+                              spacing: 6,
+                              runSpacing: 6,
                               children: List.generate(
                                 _horaCierre - _horaApertura,
                                 (i) {
@@ -266,24 +266,24 @@ class _SocioReservaAndarivelPageState
                                         : () => _reservar(andarivel, hora,
                                             categoria),
                                     child: Container(
-                                      width: 110,
+                                      width: 84,
                                       padding: const EdgeInsets.symmetric(
-                                        vertical: 10,
-                                        horizontal: 6,
+                                        vertical: 6,
+                                        horizontal: 4,
                                       ),
                                       decoration: BoxDecoration(
                                         color: lleno
-                                            ? Colors.red.shade100
+                                            ? OquaColors.dangerSoft
                                             : (categoria == null
-                                                  ? Colors.green.shade50
-                                                  : Colors.blue.shade50),
-                                        borderRadius: BorderRadius.circular(8),
+                                                  ? OquaColors.successSoft
+                                                  : OquaColors.infoSoft),
+                                        borderRadius: BorderRadius.circular(OquaRadius.sm),
                                         border: Border.all(
                                           color: lleno
-                                              ? Colors.red.shade300
+                                              ? OquaColors.danger.withValues(alpha: 0.35)
                                               : (categoria == null
-                                                    ? Colors.green.shade300
-                                                    : Colors.blue.shade300),
+                                                    ? OquaColors.success.withValues(alpha: 0.35)
+                                                    : OquaColors.info.withValues(alpha: 0.35)),
                                         ),
                                       ),
                                       child: Column(
@@ -291,7 +291,9 @@ class _SocioReservaAndarivelPageState
                                           Text(
                                             '${hora.toString().padLeft(2, '0')}:00 hs',
                                             style: const TextStyle(
+                                              fontSize: 12,
                                               fontWeight: FontWeight.bold,
+                                              color: OquaColors.textPrimary,
                                             ),
                                           ),
                                           Text(
@@ -301,7 +303,8 @@ class _SocioReservaAndarivelPageState
                                                       ? '$categoria · Completo'
                                                       : '$categoria · $ocupados/$cupoMaximo'),
                                             style: const TextStyle(
-                                              fontSize: 11,
+                                              fontSize: 9,
+                                              color: OquaColors.textSecondary,
                                             ),
                                             textAlign: TextAlign.center,
                                           ),

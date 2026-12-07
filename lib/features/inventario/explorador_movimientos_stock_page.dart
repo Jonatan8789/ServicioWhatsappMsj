@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import '../../shared/data_explorer.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/oqua_colors.dart';
 
 class _MovimientoStock {
   final String productoNombre;
@@ -43,7 +43,7 @@ class ExploradorMovimientosStockPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: OquaColors.background,
       appBar: AppBar(title: const Text('Movimientos de Stock')),
       body: Padding(
         padding: const EdgeInsets.all(20),
@@ -71,7 +71,7 @@ class ExploradorMovimientosStockPage extends StatelessWidget {
                   'Todavía no hay movimientos registrados.\n'
                   'Van a empezar a aparecer con la próxima venta o ajuste manual de stock.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey),
+                  style: TextStyle(color: OquaColors.textSecondary),
                 ),
               );
             }

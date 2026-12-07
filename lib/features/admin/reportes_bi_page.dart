@@ -5,7 +5,8 @@ import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../../shared/csv_utils.dart';
 import '../../shared/csv_download.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 import '../paddle/cancha_padel_repository.dart';
 
 class ReportesBiPage extends StatefulWidget {
@@ -185,7 +186,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
     'ventas_buffet': {
       'nombre': 'Ventas POS / Buffet / Canchas',
       'icono': Icons.point_of_sale_rounded,
-      'color': AppColors.teal,
+      'color': OquaColors.aqua,
       'campoFecha': 'fecha',
       'dimensiones': [
         {'id': 'medio_pago', 'label': 'Medio de Pago'},
@@ -208,7 +209,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
     'compras_facturas': {
       'nombre': 'Egresos & Facturas de Compra',
       'icono': Icons.receipt_long_rounded,
-      'color': AppColors.warning,
+      'color': OquaColors.warning,
       'campoFecha': 'fechaEmision',
       'dimensiones': [
         {'id': 'razonSocialProveedor', 'label': 'Proveedor'},
@@ -231,7 +232,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
     'cta_cte_proveedores': {
       'nombre': 'Cuentas Corrientes Proveedores',
       'icono': Icons.handshake_rounded,
-      'color': AppColors.danger,
+      'color': OquaColors.danger,
       'campoFecha': 'fecha',
       'dimensiones': [
         {'id': 'razonSocial', 'label': 'Razón Social'},
@@ -247,7 +248,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
     'cuenta_corriente': {
       'nombre': 'Cuotas & Movimientos de Socios',
       'icono': Icons.account_balance_wallet_rounded,
-      'color': AppColors.info,
+      'color': OquaColors.info,
       'campoFecha': 'fecha',
       'esCollectionGroup': true, // subcolección socios/{id}/cuenta_corriente
       'dimensiones': [
@@ -263,7 +264,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
     'socios': {
       'nombre': 'Padrón de Socios',
       'icono': Icons.groups_rounded,
-      'color': AppColors.tealDark,
+      'color': OquaColors.deepTeal,
       'campoFecha': 'fechaAlta',
       'dimensiones': [
         {'id': 'deporte', 'label': 'Actividad'},
@@ -278,7 +279,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
     'asistencias_accesos': {
       'nombre': 'Asistencias & Accesos',
       'icono': Icons.how_to_reg_rounded,
-      'color': AppColors.navySoft,
+      'color': OquaColors.petrol,
       'campoFecha': 'fechaHora',
       'dimensiones': [
         {'id': 'tipoEntidad', 'label': 'Tipo (Socio/Profesor)'},
@@ -294,7 +295,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
     'registro_horas_profes': {
       'nombre': 'Horas de Profesores',
       'icono': Icons.school_rounded,
-      'color': AppColors.warning,
+      'color': OquaColors.warning,
       'campoFecha': 'fecha',
       'dimensiones': [
         {'id': 'nombreProfesor', 'label': 'Profesor'},
@@ -309,7 +310,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
 
   Color get _colorDataset =>
       (_configDatasets[_datasetSeleccionado]!['color'] as Color?) ??
-      AppColors.teal;
+      OquaColors.aqua;
 
   // Etiqueta legible de la métrica elegida — antes se mostraba el id crudo
   // (p.ej. "__saldo_proveedor__" para la métrica sintética de Saldo Deuda)
@@ -327,7 +328,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text('Centro de Reportes & Business Intelligence'),
         actions: [
@@ -336,14 +337,14 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
             onPressed: _recargarReporte,
             icon: const Icon(Icons.refresh_rounded),
           ),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: OquaSpacing.sm),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.tealLight,
-              foregroundColor: AppColors.tealDark,
+              backgroundColor: OquaColors.mint,
+              foregroundColor: OquaColors.deepTeal,
               elevation: 0,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.sm),
+                borderRadius: BorderRadius.circular(OquaRadius.sm),
               ),
             ),
             onPressed: (_ultimosResultados == null || _vistaOcupacionCanchas)
@@ -355,7 +356,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
-          const SizedBox(width: AppSpacing.md),
+          const SizedBox(width: OquaSpacing.md),
         ],
       ),
       body: Row(
@@ -364,23 +365,23 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
           // 🎛️ PANEL IZQUIERDO: CONSTRUCTOR DE CONSULTAS BI
           Container(
             width: 320,
-            color: AppColors.surface,
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            color: OquaColors.surface,
+            padding: const EdgeInsets.all(OquaSpacing.lg),
             child: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildEtiquetaSeccion('Fuente de Datos', Icons.dataset_rounded),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: OquaSpacing.sm),
                   ..._configDatasets.entries.map((e) {
                     final bool sel =
                         !_vistaOcupacionCanchas && e.key == _datasetSeleccionado;
                     final Color color = (e.value['color'] as Color?) ??
-                        AppColors.teal;
+                        OquaColors.aqua;
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        borderRadius: BorderRadius.circular(OquaRadius.md),
                         onTap: () => setState(() {
                           _vistaOcupacionCanchas = false;
                           _datasetSeleccionado = e.key;
@@ -399,9 +400,9 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                             color: sel
                                 ? color.withValues(alpha: 0.1)
                                 : Colors.transparent,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
+                            borderRadius: BorderRadius.circular(OquaRadius.md),
                             border: Border.all(
-                              color: sel ? color : AppColors.line,
+                              color: sel ? color : OquaColors.surfaceBorder,
                               width: sel ? 1.4 : 1,
                             ),
                           ),
@@ -411,7 +412,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                                 e.value['icono'] as IconData? ??
                                     Icons.dataset_rounded,
                                 size: 18,
-                                color: sel ? color : AppColors.textMuted,
+                                color: sel ? color : OquaColors.textMuted,
                               ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -423,8 +424,8 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                                         ? FontWeight.w700
                                         : FontWeight.w500,
                                     color: sel
-                                        ? AppColors.textPrimary
-                                        : AppColors.textSecondary,
+                                        ? OquaColors.textPrimary
+                                        : OquaColors.textSecondary,
                                   ),
                                 ),
                               ),
@@ -445,7 +446,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                   // ocupación de canchas por franja horaria + alertas de
                   // horarios muertos.
                   InkWell(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    borderRadius: BorderRadius.circular(OquaRadius.md),
                     onTap: () => setState(() {
                       _vistaOcupacionCanchas = true;
                       _futureOcupacion = _cargarOcupacionCanchas();
@@ -457,13 +458,13 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                       ),
                       decoration: BoxDecoration(
                         color: _vistaOcupacionCanchas
-                            ? AppColors.info.withValues(alpha: 0.1)
+                            ? OquaColors.info.withValues(alpha: 0.1)
                             : Colors.transparent,
-                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        borderRadius: BorderRadius.circular(OquaRadius.md),
                         border: Border.all(
                           color: _vistaOcupacionCanchas
-                              ? AppColors.info
-                              : AppColors.line,
+                              ? OquaColors.info
+                              : OquaColors.surfaceBorder,
                           width: _vistaOcupacionCanchas ? 1.4 : 1,
                         ),
                       ),
@@ -473,8 +474,8 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                             Icons.grid_on_rounded,
                             size: 18,
                             color: _vistaOcupacionCanchas
-                                ? AppColors.info
-                                : AppColors.textMuted,
+                                ? OquaColors.info
+                                : OquaColors.textMuted,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -486,8 +487,8 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                                     ? FontWeight.w700
                                     : FontWeight.w500,
                                 color: _vistaOcupacionCanchas
-                                    ? AppColors.textPrimary
-                                    : AppColors.textSecondary,
+                                    ? OquaColors.textPrimary
+                                    : OquaColors.textSecondary,
                               ),
                             ),
                           ),
@@ -495,7 +496,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                             const Icon(
                               Icons.check_circle_rounded,
                               size: 16,
-                              color: AppColors.info,
+                              color: OquaColors.info,
                             ),
                         ],
                       ),
@@ -506,7 +507,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                   const Divider(height: 32),
 
                   _buildEtiquetaSeccion('Agrupar por', Icons.call_split_rounded),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: OquaSpacing.sm),
                   DropdownButtonFormField<String>(
                     value: _dimensionSeleccionada,
                     isExpanded: true,
@@ -534,7 +535,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                               Icon(
                                 Icons.show_chart_rounded,
                                 size: 15,
-                                color: AppColors.teal,
+                                color: OquaColors.aqua,
                               ),
                               SizedBox(width: 6),
                               Text(
@@ -549,10 +550,10 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                         setState(() => _dimensionSeleccionada = val!),
                   ),
 
-                  const SizedBox(height: AppSpacing.lg),
+                  const SizedBox(height: OquaSpacing.lg),
 
                   _buildEtiquetaSeccion('Métrica', Icons.functions_rounded),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: OquaSpacing.sm),
                   DropdownButtonFormField<String>(
                     value: _metricaSeleccionada,
                     isExpanded: true,
@@ -572,7 +573,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                     onChanged: (val) =>
                         setState(() => _metricaSeleccionada = val!),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: OquaSpacing.sm),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -587,7 +588,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                   const Divider(height: 32),
 
                   _buildEtiquetaSeccion('Período', Icons.calendar_month_rounded),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: OquaSpacing.sm),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size.fromHeight(44),
@@ -621,7 +622,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                   const Divider(height: 32),
 
                   _buildEtiquetaSeccion('Visualización', Icons.insights_rounded),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: OquaSpacing.sm),
                   SegmentedButton<String>(
                     style: SegmentedButton.styleFrom(
                       selectedBackgroundColor: _colorDataset.withValues(
@@ -656,12 +657,12 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
             ),
           ),
 
-          Container(width: 1, color: AppColors.line),
+          Container(width: 1, color: OquaColors.surfaceBorder),
 
           // 📊 PANEL DERECHO: RESULTADOS & VISUALIZACIÓN DINÁMICA
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
+              padding: const EdgeInsets.all(OquaSpacing.lg),
               child: _vistaOcupacionCanchas
                   ? _buildVistaOcupacionCanchas()
                   : _procesarYRenderizarReporte(),
@@ -675,7 +676,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
   Widget _buildEtiquetaSeccion(String texto, IconData icono) {
     return Row(
       children: [
-        Icon(icono, size: 15, color: AppColors.textSecondary),
+        Icon(icono, size: 15, color: OquaColors.textSecondary),
         const SizedBox(width: 6),
         Text(
           texto.toUpperCase(),
@@ -683,7 +684,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
             fontWeight: FontWeight.w700,
             fontSize: 11.5,
             letterSpacing: 0.4,
-            color: AppColors.textSecondary,
+            color: OquaColors.textSecondary,
           ),
         ),
       ],
@@ -698,19 +699,19 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
       avatar: Icon(
         icono,
         size: 15,
-        color: sel ? Colors.white : AppColors.textSecondary,
+        color: sel ? Colors.white : OquaColors.textSecondary,
       ),
       label: Text(valor),
       labelStyle: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w600,
-        color: sel ? Colors.white : AppColors.textPrimary,
+        color: sel ? Colors.white : OquaColors.textPrimary,
       ),
-      selectedColor: AppColors.navy,
-      backgroundColor: AppColors.surfaceMuted,
+      selectedColor: OquaColors.petrol,
+      backgroundColor: OquaColors.surfaceMuted,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        side: BorderSide(color: sel ? AppColors.navy : AppColors.line),
+        borderRadius: BorderRadius.circular(OquaRadius.pill),
+        side: BorderSide(color: sel ? OquaColors.petrol : OquaColors.surfaceBorder),
       ),
     );
   }
@@ -730,7 +731,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
           return Center(
             child: Text(
               'No se pudo calcular la ocupación: ${snapshot.error}',
-              style: const TextStyle(color: AppColors.danger),
+              style: const TextStyle(color: OquaColors.danger),
             ),
           );
         }
@@ -784,15 +785,15 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
               );
 
         Color colorPct(double p) {
-          if (p >= 60) return AppColors.success;
-          if (p >= 20) return AppColors.warning;
-          return AppColors.danger;
+          if (p >= 60) return OquaColors.success;
+          if (p >= 20) return OquaColors.warning;
+          return OquaColors.danger;
         }
 
         Color colorPctSoft(double p) {
-          if (p >= 60) return AppColors.successSoft;
-          if (p >= 20) return AppColors.warningSoft;
-          return AppColors.dangerSoft;
+          if (p >= 60) return OquaColors.successSoft;
+          if (p >= 20) return OquaColors.warningSoft;
+          return OquaColors.dangerSoft;
         }
 
         return SingleChildScrollView(
@@ -803,41 +804,41 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                 'Ocupación por Día y Horario',
                 Icons.grid_on_rounded,
               ),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: OquaSpacing.sm),
               Text(
                 '% de horas-cancha reservadas sobre la capacidad disponible '
                 'en el período elegido ($numCanchas cancha/s activa/s).',
                 style: const TextStyle(
                   fontSize: 12.5,
-                  color: AppColors.textSecondary,
+                  color: OquaColors.textSecondary,
                 ),
               ),
               if (configCanchasFaltante) ...[
-                const SizedBox(height: AppSpacing.xs),
+                const SizedBox(height: OquaSpacing.xs),
                 const Text(
                   '⚠️ No encontramos ninguna cancha configurada '
                   '(canchas_padel) — se está calculando como si hubiera 1 '
                   'sola cancha, los % pueden estar inflados.',
-                  style: TextStyle(fontSize: 12, color: AppColors.warning),
+                  style: TextStyle(fontSize: 12, color: OquaColors.warning),
                 ),
               ],
               if (horasFueraDeRango > 0) ...[
-                const SizedBox(height: AppSpacing.xs),
+                const SizedBox(height: OquaSpacing.xs),
                 Text(
                   '⚠️ $horasFueraDeRango hora/s reservada/s caen fuera del '
                   'horario configurado ($horaApertura-$horaCierre hs) y no '
                   'se cuentan en este reporte.',
-                  style: const TextStyle(fontSize: 12, color: AppColors.warning),
+                  style: const TextStyle(fontSize: 12, color: OquaColors.warning),
                 ),
               ],
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: OquaSpacing.md),
               Container(
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: Border.all(color: AppColors.line),
+                  color: OquaColors.surface,
+                  borderRadius: BorderRadius.circular(OquaRadius.lg),
+                  border: Border.all(color: OquaColors.surfaceBorder),
                 ),
-                padding: const EdgeInsets.all(AppSpacing.md),
+                padding: const EdgeInsets.all(OquaSpacing.md),
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Table(
@@ -855,7 +856,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                                   style: const TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
-                                    color: AppColors.textSecondary,
+                                    color: OquaColors.textSecondary,
                                   ),
                                 ),
                               ),
@@ -906,24 +907,24 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                   ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: OquaSpacing.lg),
               _buildEtiquetaSeccion(
                 'Horarios Muertos (menos de 20% de ocupación)',
                 Icons.warning_amber_rounded,
               ),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: OquaSpacing.sm),
               if (horariosMuertos.isEmpty)
                 const Text(
                   'No hay horarios por debajo del 20% de ocupación en este '
                   'período — ¡buena noticia!',
-                  style: TextStyle(color: AppColors.textSecondary),
+                  style: TextStyle(color: OquaColors.textSecondary),
                 )
               else
                 Container(
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(AppRadius.lg),
-                    border: Border.all(color: AppColors.line),
+                    color: OquaColors.surface,
+                    borderRadius: BorderRadius.circular(OquaRadius.lg),
+                    border: Border.all(color: OquaColors.surfaceBorder),
                   ),
                   child: Column(
                     children: horariosMuertos.take(15).map((c) {
@@ -931,14 +932,14 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                       return ListTile(
                         leading: const Icon(
                           Icons.schedule_rounded,
-                          color: AppColors.danger,
+                          color: OquaColors.danger,
                         ),
                         title: Text('$dia ${c['hora']}:00hs'),
                         trailing: Text(
                           '${(c['pct'] as double).toStringAsFixed(0)}% ocupación',
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: AppColors.danger,
+                            color: OquaColors.danger,
                           ),
                         ),
                       );
@@ -969,7 +970,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
         if (snapshot.hasError) {
           return _buildEstadoVacio(
             icono: Icons.error_outline_rounded,
-            color: AppColors.danger,
+            color: OquaColors.danger,
             titulo: 'Error al consultar datos',
             subtitulo: '${snapshot.error}',
           );
@@ -977,7 +978,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
         if (snapshot.connectionState == ConnectionState.waiting ||
             !snapshot.hasData) {
           return const Center(
-            child: CircularProgressIndicator(color: AppColors.teal),
+            child: CircularProgressIndicator(color: OquaColors.aqua),
           );
         }
 
@@ -990,7 +991,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
         if (docs.isEmpty) {
           return _buildEstadoVacio(
             icono: Icons.query_stats_rounded,
-            color: AppColors.textMuted,
+            color: OquaColors.textMuted,
             titulo: 'Sin información en este período',
             subtitulo: 'Probá ampliar el rango de fechas o cambiar el dataset.',
           );
@@ -1111,24 +1112,24 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
               style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
+                color: OquaColors.textPrimary,
               ),
             ),
             const SizedBox(height: 2),
             Text(
               'Agrupado por ${_dimensionSeleccionada == _dimensionMes ? 'Mes' : _dimensionSeleccionada} · $_operacionMetrica de $_etiquetaMetricaActual',
               style: const TextStyle(
-                color: AppColors.textSecondary,
+                color: OquaColors.textSecondary,
                 fontSize: 12.5,
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: OquaSpacing.md),
 
             // 📇 TARJETAS KPI
             Row(
               children: [
                 Expanded(
-                  child: MetricCard(
+                  child: OquaMetricCard(
                     label: 'Total Consolidado',
                     value: esMoneda
                         ? '\$${NumberFormat('#,##0', 'es_AR').format(granTotal)}'
@@ -1137,38 +1138,38 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                     accent: _colorDataset,
                   ),
                 ),
-                const SizedBox(width: AppSpacing.md),
+                const SizedBox(width: OquaSpacing.md),
                 Expanded(
-                  child: MetricCard(
+                  child: OquaMetricCard(
                     label: 'Cantidad de Grupos',
                     value: resultadosConsolidados.length.toString(),
                     icon: Icons.category_rounded,
-                    accent: AppColors.info,
+                    accent: OquaColors.info,
                   ),
                 ),
-                const SizedBox(width: AppSpacing.md),
+                const SizedBox(width: OquaSpacing.md),
                 Expanded(
-                  child: MetricCard(
+                  child: OquaMetricCard(
                     label: 'Promedio por Grupo',
                     value: esMoneda
                         ? '\$${NumberFormat('#,##0', 'es_AR').format(promedioGrupo)}'
                         : promedioGrupo.toStringAsFixed(1),
                     icon: Icons.equalizer_rounded,
-                    accent: AppColors.warning,
+                    accent: OquaColors.warning,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: OquaSpacing.md),
 
             Expanded(
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(AppSpacing.lg),
+                padding: const EdgeInsets.all(OquaSpacing.lg),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppRadius.lg),
-                  border: Border.all(color: AppColors.line),
+                  color: OquaColors.surface,
+                  borderRadius: BorderRadius.circular(OquaRadius.lg),
+                  border: Border.all(color: OquaColors.surfaceBorder),
                 ),
                 child: _tipoVisualizacion == 'Tabla'
                     ? _buildVistaTabla(resultadosConsolidados, esMoneda)
@@ -1203,13 +1204,13 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
             ),
             child: Icon(icono, size: 36, color: color),
           ),
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: OquaSpacing.md),
           Text(
             titulo,
             style: const TextStyle(
               fontWeight: FontWeight.w700,
               fontSize: 15,
-              color: AppColors.textPrimary,
+              color: OquaColors.textPrimary,
             ),
           ),
           const SizedBox(height: 4),
@@ -1218,7 +1219,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
             child: Text(
               subtitulo,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+              style: const TextStyle(color: OquaColors.textMuted, fontSize: 12.5),
             ),
           ),
         ],
@@ -1270,7 +1271,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
 
     return ListView.separated(
       itemCount: entradas.length,
-      separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.line),
+      separatorBuilder: (_, __) => Divider(height: 1, color: OquaColors.surfaceBorder),
       itemBuilder: (context, i) {
         final entry = entradas[i];
         return Padding(
@@ -1282,15 +1283,15 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                 height: 26,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceMuted,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  color: OquaColors.surfaceMuted,
+                  borderRadius: BorderRadius.circular(OquaRadius.sm),
                 ),
                 child: Text(
                   '${i + 1}',
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.textSecondary,
+                    color: OquaColors.textSecondary,
                   ),
                 ),
               ),
@@ -1300,7 +1301,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                   entry.key,
                   style: const TextStyle(
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    color: OquaColors.textPrimary,
                   ),
                 ),
               ),
@@ -1353,9 +1354,9 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
         return Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: AppColors.surfaceMuted,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: AppColors.line),
+            color: OquaColors.surfaceMuted,
+            borderRadius: BorderRadius.circular(OquaRadius.md),
+            border: Border.all(color: OquaColors.surfaceBorder),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1366,7 +1367,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 13,
-                  color: AppColors.textPrimary,
+                  color: OquaColors.textPrimary,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -1389,7 +1390,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                     ),
                     decoration: BoxDecoration(
                       color: _colorDataset.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                      borderRadius: BorderRadius.circular(OquaRadius.sm),
                     ),
                     child: Text(
                       '${porcentaje.toStringAsFixed(1)}%',
@@ -1442,12 +1443,12 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
               drawVerticalLine: false,
               horizontalInterval: maxValor > 0 ? maxValor / 4 : 1,
               getDrawingHorizontalLine: (_) =>
-                  FlLine(color: AppColors.line, strokeWidth: 1),
+                  FlLine(color: OquaColors.surfaceBorder, strokeWidth: 1),
             ),
             borderData: FlBorderData(show: false),
             barTouchData: BarTouchData(
               touchTooltipData: BarTouchTooltipData(
-                getTooltipColor: (_) => AppColors.navy,
+                getTooltipColor: (_) => OquaColors.petrol,
                 getTooltipItem: (group, groupIndex, rod, rodIndex) {
                   final entry = entradas[group.x.toInt()];
                   return BarTooltipItem(
@@ -1488,7 +1489,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                         : value.toStringAsFixed(0),
                     style: const TextStyle(
                       fontSize: 10,
-                      color: AppColors.textMuted,
+                      color: OquaColors.textMuted,
                     ),
                   ),
                 ),
@@ -1513,7 +1514,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                               : etiqueta,
                           style: const TextStyle(
                             fontSize: 10,
-                            color: AppColors.textSecondary,
+                            color: OquaColors.textSecondary,
                           ),
                         ),
                       ),
@@ -1537,7 +1538,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                       backDrawRodData: BackgroundBarChartRodData(
                         show: true,
                         toY: maxValor * 1.2,
-                        color: AppColors.surfaceMuted,
+                        color: OquaColors.surfaceMuted,
                       ),
                     ),
                   ],
@@ -1568,12 +1569,12 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
           drawVerticalLine: false,
           horizontalInterval: maxValor > 0 ? maxValor / 4 : 1,
           getDrawingHorizontalLine: (_) =>
-              FlLine(color: AppColors.line, strokeWidth: 1),
+              FlLine(color: OquaColors.surfaceBorder, strokeWidth: 1),
         ),
         borderData: FlBorderData(show: false),
         lineTouchData: LineTouchData(
           touchTooltipData: LineTouchTooltipData(
-            getTooltipColor: (_) => AppColors.navy,
+            getTooltipColor: (_) => OquaColors.petrol,
             getTooltipItems: (spots) => spots.map((s) {
               final entry = entradas[s.x.toInt()];
               return LineTooltipItem(
@@ -1602,7 +1603,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                 esMoneda
                     ? NumberFormat.compact(locale: 'es_AR').format(value)
                     : value.toStringAsFixed(0),
-                style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
+                style: const TextStyle(fontSize: 10, color: OquaColors.textMuted),
               ),
             ),
           ),
@@ -1622,7 +1623,7 @@ class _ReportesBiPageState extends State<ReportesBiPage> {
                     entradas[i].key,
                     style: const TextStyle(
                       fontSize: 10,
-                      color: AppColors.textSecondary,
+                      color: OquaColors.textSecondary,
                     ),
                   ),
                 );

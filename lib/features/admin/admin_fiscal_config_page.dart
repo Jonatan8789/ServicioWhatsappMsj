@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import '../../services/auditoria_service.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class ConfiguracionFiscalPage extends StatefulWidget {
   // Permite abrir la pantalla directo en una pestaña puntual (ej. el
@@ -37,6 +39,23 @@ class _ConfiguracionFiscalPageState extends State<ConfiguracionFiscalPage>
   bool _modoProduccionMp = false;
   bool _cargandoMp = true;
 
+  // 🏦 QR INTEROPERABLE (MODO / bancos) — alta única de Tienda+Caja en MP.
+  final _nombreTiendaQrCtrl = TextEditingController(text: 'OQUA Club Deportivo');
+  final _streetNameQrCtrl = TextEditingController();
+  final _streetNumberQrCtrl = TextEditingController();
+  final _cityNameQrCtrl = TextEditingController();
+  final _stateNameQrCtrl = TextEditingController();
+  final _latitudeQrCtrl = TextEditingController();
+  final _longitudeQrCtrl = TextEditingController();
+  String? _posExternalIdQr;
+  bool _configurandoQr = false;
+
+  // 📧 CONTROLES EMAIL (Resend) — reenvío de comprobantes por mail desde el
+  // Explorador de Ventas (functions/index.js: enviarComprobantePorEmail).
+  final _resendApiKeyCtrl = TextEditingController();
+  final _resendFromEmailCtrl = TextEditingController();
+  bool _cargandoEmail = true;
+
   // 📲 CONTROLES WHATSAPP (destino de las notificaciones a "el admin")
   final _telefonoAdminWhatsappCtrl = TextEditingController();
   bool _cargandoWhatsapp = true;
@@ -56,13 +75,14 @@ class _ConfiguracionFiscalPageState extends State<ConfiguracionFiscalPage>
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: 3,
+      length: 4,
       vsync: this,
       initialIndex: widget.pestanaInicial,
     );
     _cargarConfiguracionArca();
     _cargarConfiguracionMP();
     _cargarConfiguracionWhatsapp();
+    _cargarConfiguracionEmail();
   }
 
   @override
@@ -73,7 +93,16 @@ class _ConfiguracionFiscalPageState extends State<ConfiguracionFiscalPage>
     _alicuotaIvaCtrl.dispose();
     _accessTokenMpCtrl.dispose();
     _publicKeyMpCtrl.dispose();
+    _nombreTiendaQrCtrl.dispose();
+    _streetNameQrCtrl.dispose();
+    _streetNumberQrCtrl.dispose();
+    _cityNameQrCtrl.dispose();
+    _stateNameQrCtrl.dispose();
+    _latitudeQrCtrl.dispose();
+    _longitudeQrCtrl.dispose();
     _telefonoAdminWhatsappCtrl.dispose();
+    _resendApiKeyCtrl.dispose();
+    _resendFromEmailCtrl.dispose();
     super.dispose();
   }
 
@@ -282,10 +311,10 @@ class _ConfiguracionFiscalPageState extends State<ConfiguracionFiscalPage>
         if (!mounted) return;
         showDialog(
           context: context,
-          builder: (c) => AlertDialog(
+          builder: (c) => OquaDialog(
             title: const Row(
               children: [
-                Icon(Icons.check_circle, color: Colors.green),
+                Icon(Icons.check_circle, color: OquaColors.success),
                 SizedBox(width: 8),
                 Text('Handshake Exitoso'),
               ],
@@ -332,6 +361,7 @@ class _ConfiguracionFiscalPageState extends State<ConfiguracionFiscalPage>
         _accessTokenMpCtrl.text = data['accessToken'] ?? '';
         _publicKeyMpCtrl.text = data['publicKey'] ?? '';
         _modoProduccionMp = data['modoProduccion'] ?? false;
+        _posExternalIdQr = data['posExternalIdQr'];
       }
     } catch (e) {
       print("Error cargando Mercado Pago: $e");
@@ -378,6 +408,128 @@ class _ConfiguracionFiscalPageState extends State<ConfiguracionFiscalPage>
     }
   }
 
+  Future<void> _configurarQrInteroperable() async {
+    final nombre = _nombreTiendaQrCtrl.text.trim();
+    final calle = _streetNameQrCtrl.text.trim();
+    final altura = _streetNumberQrCtrl.text.trim();
+    final ciudad = _cityNameQrCtrl.text.trim();
+    final provincia = _stateNameQrCtrl.text.trim();
+    final lat = double.tryParse(_latitudeQrCtrl.text.trim());
+    final lng = double.tryParse(_longitudeQrCtrl.text.trim());
+    if (nombre.isEmpty || calle.isEmpty || altura.isEmpty || ciudad.isEmpty || provincia.isEmpty || lat == null || lng == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Colors.red,
+          content: Text('❌ Completá nombre, calle, altura, ciudad, provincia y coordenadas válidas.'),
+        ),
+      );
+      return;
+    }
+    setState(() => _configurandoQr = true);
+    try {
+      final resp = await FirebaseFunctions.instance
+          .httpsCallable('configurarTiendaYPosMercadoPagoQR')
+          .call({
+            'nombreTienda': nombre,
+            'streetName': calle,
+            'streetNumber': altura,
+            'cityName': ciudad,
+            'stateName': provincia,
+            'latitude': lat,
+            'longitude': lng,
+          });
+      if (resp.data['success'] == true) {
+        setState(() => _posExternalIdQr = resp.data['posExternalId']);
+        await registrarAuditoria(
+          accion: 'configurar_qr_interoperable_mp',
+          entidad: 'configuraciones_fiscales',
+          entidadId: 'mp_reglas',
+          detalle: {'posExternalId': resp.data['posExternalId']},
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              backgroundColor: Colors.green,
+              content: Text('✅ Tienda y Caja QR configuradas correctamente.'),
+            ),
+          );
+        }
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(backgroundColor: Colors.red, content: Text('❌ ${resp.data['error']}')),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(backgroundColor: Colors.red, content: Text('❌ Error: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _configurandoQr = false);
+    }
+  }
+
+  // =========================================================================
+  // 📧 LÓGICA EMAIL (Resend)
+  // =========================================================================
+  Future<void> _cargarConfiguracionEmail() async {
+    try {
+      final doc = await _firestore
+          .collection('configuraciones_fiscales')
+          .doc('email_reglas')
+          .get();
+      if (doc.exists) {
+        final data = doc.data()!;
+        _resendApiKeyCtrl.text = data['resendApiKey'] ?? '';
+        _resendFromEmailCtrl.text = data['fromEmail'] ?? '';
+      }
+    } catch (e) {
+      print("Error cargando configuración de Email: $e");
+    } finally {
+      if (mounted) setState(() => _cargandoEmail = false);
+    }
+  }
+
+  Future<void> _guardarConfiguracionEmail() async {
+    try {
+      await _firestore
+          .collection('configuraciones_fiscales')
+          .doc('email_reglas')
+          .set({
+            'resendApiKey': _resendApiKeyCtrl.text.trim(),
+            'fromEmail': _resendFromEmailCtrl.text.trim(),
+            'ultimaActualizacion': FieldValue.serverTimestamp(),
+          });
+      await registrarAuditoria(
+        accion: 'guardar_configuracion_email',
+        entidad: 'configuraciones_fiscales',
+        entidadId: 'email_reglas',
+        detalle: {'fromEmail': _resendFromEmailCtrl.text.trim()},
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: Colors.green,
+            content: Text('✅ Credenciales de Email guardadas.'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.red,
+            content: Text('❌ Error al guardar Email: $e'),
+          ),
+        );
+      }
+    }
+  }
+
   // =========================================================================
   // 🎨 INTERFAZ GRÁFICA
   // =========================================================================
@@ -386,17 +538,16 @@ class _ConfiguracionFiscalPageState extends State<ConfiguracionFiscalPage>
     return Scaffold(
       appBar: AppBar(
         title: const Text('Configuración de Integraciones & Fiscalidad'),
-        backgroundColor: const Color(0xFF0F172A),
-        foregroundColor: Colors.white,
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: Colors.cyanAccent,
-          labelColor: Colors.cyanAccent,
-          unselectedLabelColor: Colors.grey,
+          indicatorColor: OquaColors.aqua,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white60,
           tabs: const [
             Tab(icon: Icon(Icons.receipt_long_rounded), text: 'ARCA / AFIP'),
             Tab(icon: Icon(Icons.qr_code_2_rounded), text: 'Mercado Pago'),
             Tab(icon: Icon(Icons.chat_rounded), text: 'WhatsApp'),
+            Tab(icon: Icon(Icons.email_rounded), text: 'Email'),
           ],
         ),
       ),
@@ -406,6 +557,7 @@ class _ConfiguracionFiscalPageState extends State<ConfiguracionFiscalPage>
           _buildFormularioArca(),
           _buildFormularioMercadoPago(),
           _buildFormularioWhatsapp(),
+          _buildFormularioEmail(),
         ],
       ),
     );
@@ -439,13 +591,13 @@ class _ConfiguracionFiscalPageState extends State<ConfiguracionFiscalPage>
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF0F172A),
+                          color: OquaColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 4),
                       const Text(
                         'Número al que se avisa cuando un socio adjunta un comprobante de pago desde su portal (con el código de país, sin espacios ni símbolos — ej: 5491112345678).',
-                        style: TextStyle(color: Colors.grey, fontSize: 12),
+                        style: TextStyle(color: OquaColors.textSecondary, fontSize: 12),
                       ),
                       const Divider(height: 24),
                       TextField(
@@ -458,20 +610,10 @@ class _ConfiguracionFiscalPageState extends State<ConfiguracionFiscalPage>
                         ),
                       ),
                       const SizedBox(height: 24),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF0F172A),
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                          ),
-                          onPressed: _guardarConfiguracionWhatsapp,
-                          icon: const Icon(Icons.save, color: Colors.white),
-                          label: const Text(
-                            'Guardar WhatsApp',
-                            style: TextStyle(color: Colors.white),
-                          ),
-                        ),
+                      OquaButton(
+                        label: 'Guardar WhatsApp',
+                        icon: Icons.save,
+                        onPressed: _guardarConfiguracionWhatsapp,
                       ),
                     ],
                   ),
@@ -502,7 +644,7 @@ class _ConfiguracionFiscalPageState extends State<ConfiguracionFiscalPage>
       return SwitchListTile(
         contentPadding: EdgeInsets.zero,
         value: valor,
-        activeColor: Colors.green,
+        activeColor: OquaColors.success,
         onChanged: _guardandoToggleNotifPadel
             ? null
             : (v) => _cambiarToggleNotifPadel(campo, v),
@@ -524,13 +666,13 @@ class _ConfiguracionFiscalPageState extends State<ConfiguracionFiscalPage>
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF0F172A),
+                color: OquaColors.textPrimary,
               ),
             ),
             const SizedBox(height: 4),
             const Text(
               'Avisos automáticos por WhatsApp para eventos del módulo de pádel. Cada uno se prende por separado.',
-              style: TextStyle(color: Colors.grey, fontSize: 12),
+              style: TextStyle(color: OquaColors.textSecondary, fontSize: 12),
             ),
             const Divider(height: 24),
             switchPadel(
@@ -627,19 +769,19 @@ class _ConfiguracionFiscalPageState extends State<ConfiguracionFiscalPage>
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF0F172A),
+                color: OquaColors.textPrimary,
               ),
             ),
             const SizedBox(height: 4),
             const Text(
               'Todos los días a las 10:00 se avisa solo por WhatsApp a socios con cuota pendiente, apto médico vencido o por vencer (próximos 15 días), y a quienes tengan una reserva de cancha para el día siguiente.',
-              style: TextStyle(color: Colors.grey, fontSize: 12),
+              style: TextStyle(color: OquaColors.textSecondary, fontSize: 12),
             ),
             const Divider(height: 24),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _recordatoriosActivos,
-              activeColor: Colors.green,
+              activeColor: OquaColors.success,
               onChanged: _guardandoToggleRecordatorios ? null : _cambiarToggleRecordatorios,
               title: const Text(
                 'Recordatorios activados',
@@ -657,7 +799,7 @@ class _ConfiguracionFiscalPageState extends State<ConfiguracionFiscalPage>
               width: double.infinity,
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.indigo,
+                  foregroundColor: OquaColors.aqua,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
                 onPressed: _enviandoRecordatorios ? null : _enviarRecordatoriosAhora,
@@ -676,7 +818,7 @@ class _ConfiguracionFiscalPageState extends State<ConfiguracionFiscalPage>
                 padding: EdgeInsets.only(top: 6),
                 child: Text(
                   'El botón de arriba no manda nada mientras el interruptor esté apagado.',
-                  style: TextStyle(fontSize: 11, color: Colors.orange),
+                  style: TextStyle(fontSize: 11, color: OquaColors.warning),
                 ),
               ),
           ],
@@ -709,13 +851,13 @@ class _ConfiguracionFiscalPageState extends State<ConfiguracionFiscalPage>
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF0F172A),
+                      color: OquaColors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 4),
                   const Text(
                     'Asegúrese de subir los archivos .crt y .key en la carpeta de funciones del backend.',
-                    style: TextStyle(color: Colors.grey, fontSize: 12),
+                    style: TextStyle(color: OquaColors.textSecondary, fontSize: 12),
                   ),
                   const Divider(height: 24),
 
@@ -794,7 +936,7 @@ class _ConfiguracionFiscalPageState extends State<ConfiguracionFiscalPage>
                           : 'Entorno Homologación / Testing',
                     ),
                     value: _modoProduccionArca,
-                    activeColor: Colors.green,
+                    activeColor: OquaColors.success,
                     onChanged: (val) =>
                         setState(() => _modoProduccionArca = val),
                   ),
@@ -822,17 +964,10 @@ class _ConfiguracionFiscalPageState extends State<ConfiguracionFiscalPage>
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF0F172A),
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                          ),
+                        child: OquaButton(
+                          label: 'Guardar ARCA',
+                          icon: Icons.save,
                           onPressed: _guardarConfiguracionArca,
-                          icon: const Icon(Icons.save, color: Colors.white),
-                          label: const Text(
-                            'Guardar ARCA',
-                            style: TextStyle(color: Colors.white),
-                          ),
                         ),
                       ),
                     ],
@@ -882,7 +1017,7 @@ class _ConfiguracionFiscalPageState extends State<ConfiguracionFiscalPage>
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF0F172A),
+                          color: OquaColors.textPrimary,
                         ),
                       ),
                     ],
@@ -890,7 +1025,7 @@ class _ConfiguracionFiscalPageState extends State<ConfiguracionFiscalPage>
                   const SizedBox(height: 4),
                   const Text(
                     'Obtenga sus credenciales desde el panel de desarrolladores de Mercado Pago.',
-                    style: TextStyle(color: Colors.grey, fontSize: 12),
+                    style: TextStyle(color: OquaColors.textSecondary, fontSize: 12),
                   ),
                   const Divider(height: 24),
 
@@ -930,25 +1065,203 @@ class _ConfiguracionFiscalPageState extends State<ConfiguracionFiscalPage>
                   ),
                   const SizedBox(height: 24),
 
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(
-                          0xFF009EE3,
-                        ), // Azul oficial Mercado Pago
-                        padding: const EdgeInsets.symmetric(vertical: 16),
+                  OquaButton(
+                    label: 'Guardar Credenciales MP',
+                    icon: Icons.save,
+                    accentColor: const Color(0xFF009EE3), // Azul oficial Mercado Pago
+                    onPressed: _guardarConfiguracionMP,
+                  ),
+                  const Divider(height: 40),
+
+                  Row(
+                    children: [
+                      const Icon(Icons.account_balance_wallet_rounded, color: OquaColors.aqua, size: 24),
+                      const SizedBox(width: 10),
+                      const Text(
+                        'QR Interoperable (MODO / bancos)',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: OquaColors.textPrimary),
                       ),
-                      onPressed: _guardarConfiguracionMP,
-                      icon: const Icon(Icons.save, color: Colors.white),
-                      label: const Text(
-                        'Guardar Credenciales MP',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _posExternalIdQr != null
+                        ? '✅ Configurado (Caja: $_posExternalIdQr). Ahora el cobro "QR Interoperable" acepta MODO y apps de bancos, además de Mercado Pago.'
+                        : 'Alta única de Tienda y Caja en tu cuenta de Mercado Pago, necesaria para que el QR también lo pueda leer MODO u otras billeteras. Completá los datos del club y guardá.',
+                    style: const TextStyle(color: OquaColors.textSecondary, fontSize: 12),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _nombreTiendaQrCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Nombre de la tienda',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: TextField(
+                          controller: _streetNameQrCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Calle',
+                            border: OutlineInputBorder(),
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextField(
+                          controller: _streetNumberQrCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Altura',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _cityNameQrCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Ciudad',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextField(
+                          controller: _stateNameQrCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Provincia',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _latitudeQrCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                          decoration: const InputDecoration(
+                            labelText: 'Latitud',
+                            border: OutlineInputBorder(),
+                            helperText: 'Ej: -34.6037 (buscá tu dirección en Google Maps)',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextField(
+                          controller: _longitudeQrCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+                          decoration: const InputDecoration(
+                            labelText: 'Longitud',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  OquaButton(
+                    label: _posExternalIdQr != null
+                        ? 'Volver a configurar QR Interoperable'
+                        : 'Configurar QR Interoperable',
+                    icon: Icons.account_balance_wallet_rounded,
+                    loading: _configurandoQr,
+                    accentColor: const Color(0xFF009EE3),
+                    onPressed: _configurandoQr ? null : _configurarQrInteroperable,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // FORMULARIO EMAIL (Resend)
+  Widget _buildFormularioEmail() {
+    if (_cargandoEmail) return const Center(child: CircularProgressIndicator());
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
+          child: Card(
+            elevation: 2,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.email_rounded, color: OquaColors.aqua, size: 28),
+                      const SizedBox(width: 12),
+                      const Text(
+                        'Envío de comprobantes por Email (Resend)',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: OquaColors.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Creá una cuenta gratuita en resend.com, verificá un dominio '
+                    'remitente (o usá uno de prueba) y pegá acá tu API Key.',
+                    style: TextStyle(color: OquaColors.textSecondary, fontSize: 12),
+                  ),
+                  const Divider(height: 24),
+
+                  TextField(
+                    controller: _resendApiKeyCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Resend API Key (re_...)',
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.key_rounded),
+                      helperText: 'Panel de Resend → API Keys',
                     ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  TextField(
+                    controller: _resendFromEmailCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Email remitente (ej: comprobantes@tudominio.com)',
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.alternate_email_rounded),
+                      helperText: 'Debe pertenecer a un dominio verificado en Resend',
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  OquaButton(
+                    label: 'Guardar Credenciales Email',
+                    icon: Icons.save,
+                    accentColor: OquaColors.aqua,
+                    onPressed: _guardarConfiguracionEmail,
                   ),
                 ],
               ),

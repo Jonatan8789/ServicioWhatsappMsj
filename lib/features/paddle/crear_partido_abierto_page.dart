@@ -8,6 +8,8 @@ import 'partido_abierto_model.dart';
 import 'partido_abierto_repository.dart';
 import 'reserva_cancha_model.dart';
 import 'reserva_cancha_repository.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 const List<String> categoriasPartidoAbierto = [
   '8va (Iniciación)',
@@ -177,7 +179,7 @@ class _CrearPartidoAbiertoPageState extends State<CrearPartidoAbiertoPage> {
     final reservaId = idReservaCancha(
       fecha: _fechaSeleccionada,
       cancha: _canchaSeleccionada!,
-      horaInicio: _horaInicioSeleccionada!,
+      horaInicio: _horaInicioSeleccionada!.toDouble(),
       duracionHoras: 1,
     );
     final String nombreSocio = _datosSocio != null
@@ -195,7 +197,7 @@ class _CrearPartidoAbiertoPageState extends State<CrearPartidoAbiertoPage> {
           nombreCliente: nombreSocio,
           socioId: _socioDocId,
           fecha: _fechaSeleccionada,
-          horaInicio: _horaInicioSeleccionada!,
+          horaInicio: _horaInicioSeleccionada!.toDouble(),
           duracionHoras: 1,
           precio: _precioTotalCancha,
           metodoPago: 'Cuenta Corriente',
@@ -226,8 +228,6 @@ class _CrearPartidoAbiertoPageState extends State<CrearPartidoAbiertoPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Crear Partido Abierto'),
-        backgroundColor: const Color(0xFF0F172A),
-        foregroundColor: Colors.white,
       ),
       body: _cargando
           ? const Center(child: CircularProgressIndicator())
@@ -240,7 +240,7 @@ class _CrearPartidoAbiertoPageState extends State<CrearPartidoAbiertoPage> {
                     'Reservá la cancha y sumá hasta 3 jugadores más. El '
                     'costo se divide entre los 4 (cada uno se anota y paga '
                     'su parte en caja).',
-                    style: TextStyle(color: Colors.grey),
+                    style: TextStyle(color: OquaColors.textSecondary),
                   ),
                   const SizedBox(height: 20),
                   DropdownButtonFormField<String>(
@@ -279,7 +279,7 @@ class _CrearPartidoAbiertoPageState extends State<CrearPartidoAbiertoPage> {
                         '⚠️ Tu categoría registrada es $_categoriaPadelPropia — '
                         'distinta a la de este partido. Podés crearlo igual.',
                         style: const TextStyle(
-                          color: Colors.orange,
+                          color: OquaColors.warning,
                           fontSize: 12,
                         ),
                       ),
@@ -288,10 +288,10 @@ class _CrearPartidoAbiertoPageState extends State<CrearPartidoAbiertoPage> {
                   _buildPerfilPadelCard(),
                   const SizedBox(height: 12),
                   ListTile(
-                    tileColor: Colors.white,
+                    tileColor: OquaColors.surface,
                     shape: RoundedRectangleBorder(
-                      side: BorderSide(color: Colors.grey.shade300),
-                      borderRadius: BorderRadius.circular(8),
+                      side: BorderSide(color: OquaColors.surfaceBorder),
+                      borderRadius: BorderRadius.circular(OquaRadius.sm),
                     ),
                     leading: const Icon(Icons.calendar_month),
                     title: Text(
@@ -335,7 +335,7 @@ class _CrearPartidoAbiertoPageState extends State<CrearPartidoAbiertoPage> {
                   const SizedBox(height: 24),
                   if (_horaInicioSeleccionada != null)
                     Card(
-                      color: const Color(0xFFEFF6FF),
+                      color: OquaColors.mint,
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: Text(
@@ -346,19 +346,11 @@ class _CrearPartidoAbiertoPageState extends State<CrearPartidoAbiertoPage> {
                       ),
                     ),
                   const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0F172A),
-                        foregroundColor: Colors.white,
-                      ),
-                      onPressed: _horaInicioSeleccionada == null
-                          ? null
-                          : _confirmarCreacion,
-                      child: const Text('Crear Partido Abierto'),
-                    ),
+                  OquaButton(
+                    label: 'Crear Partido Abierto',
+                    onPressed: _horaInicioSeleccionada == null
+                        ? null
+                        : _confirmarCreacion,
                   ),
                 ],
               ),
@@ -375,13 +367,13 @@ class _CrearPartidoAbiertoPageState extends State<CrearPartidoAbiertoPage> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
+        color: OquaColors.background,
+        borderRadius: BorderRadius.circular(OquaRadius.sm),
+        border: Border.all(color: OquaColors.surfaceBorder),
       ),
       child: Row(
         children: [
-          const Icon(Icons.badge_outlined, color: Colors.indigo),
+          const Icon(Icons.badge_outlined, color: OquaColors.petrol),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -398,7 +390,7 @@ class _CrearPartidoAbiertoPageState extends State<CrearPartidoAbiertoPage> {
                     final resultado = await showDialog<List<String>>(
                       context: context,
                       builder: (ctx) => StatefulBuilder(
-                        builder: (ctx, setModalState) => AlertDialog(
+                        builder: (ctx, setModalState) => OquaDialog(
                           title: const Text('Tu perfil de pádel'),
                           content: Column(
                             mainAxisSize: MainAxisSize.min,

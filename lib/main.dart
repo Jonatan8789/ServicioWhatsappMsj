@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'features/auth/login_page.dart';
@@ -10,7 +11,7 @@ import 'features/dashboard/dashboard_page.dart';
 import 'shared/inactivity_guard.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'theme/app_theme.dart';
+import 'theme/oqua_theme.dart';
 
 void main() async {
   try {
@@ -46,7 +47,22 @@ class MiClubApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Aqua & Paddle Club',
-      theme: AppTheme.staff,
+      theme: OquaTheme.staff,
+
+      // 🇦🇷 Localización en español: sin esto, los selectores de fecha
+      // (showDatePicker) usan el formato de EE.UU. (M/D/A) por más que el
+      // texto propio de la app ya formatee todo en D/M/A con `intl`.
+      locale: const Locale('es', 'AR'),
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [
+        Locale('es', 'AR'),
+        Locale('es'),
+        Locale('en'),
+      ],
 
       // 📱/💻 DETECTOR INTELIGENTE DE PANTALLA
       home: LayoutBuilder(

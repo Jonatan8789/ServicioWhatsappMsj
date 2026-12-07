@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'asignacion_deportiva_model.dart';
 
 /// Compara sólo el día calendario (año/mes/día), no el instante exacto.
 ///
@@ -37,11 +38,84 @@ bool qrTokenValido(
 }
 
 /// 🏊 Semáforo sanitario del natatorio: para reservar/usar un andarivel el
-/// socio necesita Apto Médico Y revisión de pediculosis/micosis vigentes
-/// (requisito sanitario específico de pileta, no aplica a pádel/gimnasio).
+/// socio necesita Apto Médico vigente (requisito sanitario específico de
+/// pileta, no aplica a pádel/gimnasio).
+/// 🚧 TEMPORAL: el chequeo de pediculosis/micosis queda deshabilitado a
+/// pedido — por ahora sólo se valida el Apto Médico. Para reactivarlo,
+/// volver a sumar `&& vencimientoVigente(socio.vencimientoPediculosisMicosis)`.
 bool semaforoSanitarioNatatorioOk(SocioModel socio) {
-  return vencimientoVigente(socio.vencimientoAptoMedico) &&
-      vencimientoVigente(socio.vencimientoPediculosisMicosis);
+  return vencimientoVigente(socio.vencimientoAptoMedico);
+}
+
+/// Resultado de "espejar" una lista de asignaciones deportivas hacia los
+/// campos planos legacy (`deporte`/`frecuencia`/`dias`/`idBloqueHorario`) que
+/// siguen leyendo varias pantallas directo del mapa crudo de Firestore
+/// (`control_acceso_page.dart`, `socio_detalle_page.dart`, `socios_page.dart`).
+/// Se toma la primera asignación activa (o la primera de todas si ninguna
+/// está activa) como "deporte principal" a efectos de esos lectores legacy.
+class MirrorDeportivo {
+  final String deporte;
+  final String frecuencia;
+  final List<String> dias;
+  final String idBloqueHorario;
+
+  const MirrorDeportivo({
+    required this.deporte,
+    required this.frecuencia,
+    required this.dias,
+    required this.idBloqueHorario,
+  });
+}
+
+MirrorDeportivo mirrorDeportivoDesdeAsignaciones(
+  List<AsignacionDeportivaModel> asignaciones,
+) {
+  if (asignaciones.isEmpty) {
+    return const MirrorDeportivo(
+      deporte: '',
+      frecuencia: '',
+      dias: [],
+      idBloqueHorario: '',
+    );
+  }
+  final elegida = asignaciones.firstWhere(
+    (a) => a.activo,
+    orElse: () => asignaciones.first,
+  );
+  return MirrorDeportivo(
+    deporte: elegida.deporte,
+    frecuencia: elegida.frecuencia,
+    dias: elegida.horarios.map((h) => h.dia).toSet().toList(),
+    idBloqueHorario: elegida.horarios.isNotEmpty
+        ? elegida.horarios.first.idBloqueHorario
+        : '',
+  );
+}
+
+/// Reconstruye la lista de asignaciones deportivas para un socio "legacy"
+/// (dado de alta antes de este cambio) a partir de sus campos planos. El id
+/// se fija en `'legacy'` (no aleatorio) para que la clave de deduplicación de
+/// facturación (`socioId_asignacionId`) y el doc de créditos de acceso
+/// (`periodo_deporteSlug`) sean estables entre corridas, sin requerir ningún
+/// script de migración.
+List<AsignacionDeportivaModel> sintetizarAsignacionesLegacy({
+  required String deporte,
+  required String frecuencia,
+  required List<String> dias,
+  required String idBloqueHorario,
+}) {
+  if (deporte.isEmpty) return [];
+  return [
+    AsignacionDeportivaModel(
+      id: 'legacy',
+      deporte: deporte,
+      frecuencia: frecuencia,
+      horarios: dias
+          .map((d) => HorarioAsignacion(dia: d, idBloqueHorario: idBloqueHorario))
+          .toList(),
+      activo: true,
+    ),
+  ];
 }
 
 class SocioModel {
@@ -59,11 +133,38 @@ class SocioModel {
   final DateTime? vencimientoAptoMedico;
   final DateTime? vencimientoPediculosisMicosis;
   final String contactoEmergencia;
+  final String contactoEmergencia2;
+
+  // 🩺 OBRA SOCIAL (opcional)
+  final String obraSocialNombre;
+  final String obraSocialNumero;
+  final String obraSocialPlan;
+
+  // 📋 Ficha administrativa (opcional) — mismo mecanismo que aptoUrl, pero
+  // para un documento distinto (no el apto médico).
+  final String fichaAdministrativaUrl;
+
+  // 🏅 MULTI-DEPORTE: un socio puede practicar varios deportes a la vez,
+  // cada uno con su propia frecuencia, días/horarios, tarifa y créditos de
+  // acceso. `deporte`/`frecuencia`/`dias`/`idBloqueHorario` abajo se
+  // mantienen como espejo de la primera asignación activa (ver
+  // [mirrorDeportivoDesdeAsignaciones]) para no romper pantallas que todavía
+  // leen esos campos planos directo del documento de Firestore.
+  final List<AsignacionDeportivaModel> asignacionesDeportivas;
 
   final String deporte;
   final String frecuencia;
   final List<String> dias;
   final String idBloqueHorario;
+
+  /// Nombres (sin duplicados) de los deportes con asignación activa — campo
+  /// `array-contains`-queryable para reemplazar `where('deporte', ...)`
+  /// ahora que un socio puede tener más de uno.
+  List<String> get deportesActivos => asignacionesDeportivas
+      .where((a) => a.activo)
+      .map((a) => a.deporte)
+      .toSet()
+      .toList();
   final double saldoCuentaCorriente;
 
   // 🏷️ CONTROL DE MATRÍCULA Y LÍNEA TEMPORAL DE PAGOS
@@ -84,6 +185,24 @@ class SocioModel {
   // 👨‍👩‍👧‍👦 GRUPO FAMILIAR (descuento por vínculo con otros socios)
   final String? grupoFamiliarId;
 
+  // 🎉 PROMOCIÓN DE INGRESO (ej. "25% + matrícula bonificada" para socios
+  // nuevos) — asignada una vez al dar de alta desde el catálogo en
+  // 'promociones_ingreso' (ver promocion_ingreso_model.dart). Compite con
+  // el descuento escolar/familiar por el criterio de "el mayor de los
+  // tres" (ver FamiliaService.calcularDescuentoCuota), nunca se acumulan.
+  final double descuentoIngresoPorcentaje;
+  final String? descuentoIngresoHasta; // "YYYY-MM" inclusive, o null = sin vencimiento
+  final String? promoIngresoNombre;
+
+  /// true si la promo de ingreso sigue vigente para facturar [periodo]
+  /// ("YYYY-MM"). Sin vencimiento (duración indefinida) siempre que el
+  /// porcentaje sea mayor a 0.
+  bool promoIngresoVigenteEn(String periodo) {
+    if (descuentoIngresoPorcentaje <= 0) return false;
+    if (descuentoIngresoHasta == null) return true;
+    return descuentoIngresoHasta!.compareTo(periodo) >= 0;
+  }
+
   SocioModel({
     required this.id,
     required this.numeroSocio,
@@ -98,6 +217,12 @@ class SocioModel {
     this.vencimientoAptoMedico,
     this.vencimientoPediculosisMicosis,
     required this.contactoEmergencia,
+    this.contactoEmergencia2 = '',
+    this.obraSocialNombre = '',
+    this.obraSocialNumero = '',
+    this.obraSocialPlan = '',
+    this.fichaAdministrativaUrl = '',
+    this.asignacionesDeportivas = const [],
     required this.deporte,
     required this.frecuencia,
     required this.dias,
@@ -114,6 +239,9 @@ class SocioModel {
     this.gradoAnio,
     this.descuentoEscolarPorcentaje = 0.0,
     this.grupoFamiliarId,
+    this.descuentoIngresoPorcentaje = 0.0,
+    this.descuentoIngresoHasta,
+    this.promoIngresoNombre,
   });
 
   factory SocioModel.fromFirestore(DocumentSnapshot doc) {
@@ -125,6 +253,27 @@ class SocioModel {
       if (valor is String) return DateTime.tryParse(valor);
       return null;
     }
+
+    final List<dynamic> asignacionesRaw =
+        data['asignacionesDeportivas'] as List<dynamic>? ?? [];
+    List<AsignacionDeportivaModel> asignaciones = asignacionesRaw
+        .map(
+          (a) => AsignacionDeportivaModel.fromMap(Map<String, dynamic>.from(a)),
+        )
+        .toList();
+
+    if (asignaciones.isEmpty) {
+      asignaciones = sintetizarAsignacionesLegacy(
+        deporte: data['deporte']?.toString() ?? '',
+        frecuencia: data['frecuencia']?.toString() ?? '',
+        dias: List<String>.from(data['dias'] ?? []),
+        idBloqueHorario: data['idBloqueHorario']?.toString() ?? '',
+      );
+    }
+
+    final MirrorDeportivo mirror = mirrorDeportivoDesdeAsignaciones(
+      asignaciones,
+    );
 
     return SocioModel(
       id: doc.id,
@@ -142,10 +291,19 @@ class SocioModel {
         data['vencimientoPediculosisMicosis'],
       ),
       contactoEmergencia: data['contactoEmergencia']?.toString() ?? '',
-      deporte: data['deporte']?.toString() ?? 'Socio Natatorio',
-      frecuencia: data['frecuencia']?.toString() ?? '',
-      dias: List<String>.from(data['dias'] ?? []),
-      idBloqueHorario: data['idBloqueHorario']?.toString() ?? '',
+      contactoEmergencia2: data['contactoEmergencia2']?.toString() ?? '',
+      obraSocialNombre: data['obraSocialNombre']?.toString() ?? '',
+      obraSocialNumero: data['obraSocialNumero']?.toString() ?? '',
+      obraSocialPlan: data['obraSocialPlan']?.toString() ?? '',
+      fichaAdministrativaUrl:
+          data['fichaAdministrativaUrl']?.toString() ?? '',
+      asignacionesDeportivas: asignaciones,
+      deporte: mirror.deporte.isEmpty
+          ? (data['deporte']?.toString() ?? 'Socio Natatorio')
+          : mirror.deporte,
+      frecuencia: mirror.frecuencia,
+      dias: mirror.dias,
+      idBloqueHorario: mirror.idBloqueHorario,
       saldoCuentaCorriente:
           (data['saldoCuentaCorriente'] as num?)?.toDouble() ?? 0.0,
       matriculaAlDia: data['matriculaAlDia'] == true,
@@ -160,6 +318,10 @@ class SocioModel {
       descuentoEscolarPorcentaje:
           (data['descuentoEscolarPorcentaje'] as num?)?.toDouble() ?? 0.0,
       grupoFamiliarId: data['grupoFamiliarId']?.toString(),
+      descuentoIngresoPorcentaje:
+          (data['descuentoIngresoPorcentaje'] as num?)?.toDouble() ?? 0.0,
+      descuentoIngresoHasta: data['descuentoIngresoHasta']?.toString(),
+      promoIngresoNombre: data['promoIngresoNombre']?.toString(),
     );
   }
 
@@ -183,6 +345,15 @@ class SocioModel {
           ? Timestamp.fromDate(vencimientoPediculosisMicosis!)
           : null,
       'contactoEmergencia': contactoEmergencia,
+      'contactoEmergencia2': contactoEmergencia2,
+      'obraSocialNombre': obraSocialNombre,
+      'obraSocialNumero': obraSocialNumero,
+      'obraSocialPlan': obraSocialPlan,
+      'fichaAdministrativaUrl': fichaAdministrativaUrl,
+      'asignacionesDeportivas': asignacionesDeportivas
+          .map((a) => a.toMap())
+          .toList(),
+      'deportesActivos': deportesActivos,
       'deporte': deporte,
       'frecuencia': frecuencia,
       'dias': dias,
@@ -201,6 +372,9 @@ class SocioModel {
       'gradoAnio': gradoAnio,
       'descuentoEscolarPorcentaje': descuentoEscolarPorcentaje,
       'grupoFamiliarId': grupoFamiliarId,
+      'descuentoIngresoPorcentaje': descuentoIngresoPorcentaje,
+      'descuentoIngresoHasta': descuentoIngresoHasta,
+      'promoIngresoNombre': promoIngresoNombre,
     };
   }
 }

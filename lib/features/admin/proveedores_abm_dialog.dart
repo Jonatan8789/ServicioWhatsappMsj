@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class ProveedoresAbmDialog extends StatefulWidget {
   final Map<String, dynamic>? proveedorExistente;
@@ -94,7 +96,8 @@ class _ProveedoresAbmDialogState extends State<ProveedoresAbmDialog> {
   Widget build(BuildContext context) {
     final bool esEdicion = widget.proveedorId != null;
 
-    return AlertDialog(
+    return OquaDialog(
+      maxWidth: 850,
       title: Text(
         esEdicion ? 'Editar Proveedor' : 'Nuevo Proveedor en Padrón',
         style: const TextStyle(fontWeight: FontWeight.bold),
@@ -304,13 +307,10 @@ class _ProveedoresAbmDialogState extends State<ProveedoresAbmDialog> {
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancelar'),
         ),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF1E293B),
-            foregroundColor: Colors.white,
-          ),
+        OquaButton(
+          label: esEdicion ? 'Actualizar' : 'Guardar Proveedor',
+          expand: false,
           onPressed: _guardarProveedor,
-          child: Text(esEdicion ? 'Actualizar' : 'Guardar Proveedor'),
         ),
       ],
     );
@@ -360,7 +360,7 @@ class _ProveedoresAbmDialogState extends State<ProveedoresAbmDialog> {
             titulo,
             style: const TextStyle(
               fontWeight: FontWeight.bold,
-              color: Colors.teal,
+              color: OquaColors.aqua,
             ),
           ),
           const Divider(),

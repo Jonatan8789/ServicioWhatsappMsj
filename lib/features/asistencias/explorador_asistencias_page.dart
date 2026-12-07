@@ -3,7 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import '../../shared/data_explorer.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 import '../../services/auditoria_service.dart';
 
 class _RegistroAcceso {
@@ -61,7 +62,7 @@ class _ExploradorAsistenciasPageState extends State<ExploradorAsistenciasPage> {
     final motivoCtrl = TextEditingController();
     final bool? confirmar = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => OquaDialog(
         title: const Text('Anular Ingreso'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -89,10 +90,11 @@ class _ExploradorAsistenciasPageState extends State<ExploradorAsistenciasPage> {
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Cancelar'),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+          OquaButton(
+            label: 'Anular',
+            expand: false,
+            accentColor: OquaColors.danger,
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Anular', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -154,7 +156,7 @@ class _ExploradorAsistenciasPageState extends State<ExploradorAsistenciasPage> {
     final DateTime hace30Dias = DateTime.now().subtract(const Duration(days: 30));
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: OquaColors.background,
       appBar: AppBar(title: const Text('Explorador de Asistencias')),
       body: Padding(
         padding: const EdgeInsets.all(20),
@@ -193,7 +195,7 @@ class _ExploradorAsistenciasPageState extends State<ExploradorAsistenciasPage> {
                   child: Text(
                     'Mostrando los últimos 30 días. Usá el filtro de fechas '
                     'para acotar el rango.',
-                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                    style: TextStyle(fontSize: 12, color: OquaColors.textSecondary),
                   ),
                 ),
                 Expanded(
@@ -230,12 +232,12 @@ class _ExploradorAsistenciasPageState extends State<ExploradorAsistenciasPage> {
                           accionesFila: (context, r) => r.anulado
                               ? IconButton(
                                   tooltip: 'Restaurar ingreso',
-                                  icon: const Icon(Icons.restore_rounded, color: Colors.blue, size: 20),
+                                  icon: const Icon(Icons.restore_rounded, color: OquaColors.info, size: 20),
                                   onPressed: () => _restaurarRegistro(r),
                                 )
                               : IconButton(
                                   tooltip: 'Anular ingreso mal registrado',
-                                  icon: const Icon(Icons.block_rounded, color: Colors.red, size: 20),
+                                  icon: const Icon(Icons.block_rounded, color: OquaColors.danger, size: 20),
                                   onPressed: () => _anularRegistro(r),
                                 ),
                         ),

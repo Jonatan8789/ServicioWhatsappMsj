@@ -3,6 +3,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import '../profesores/profesor_model.dart';
 import 'cancha_padel_repository.dart';
+import 'paddle_ids.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 const List<String> _nombresDias = [
   'Lunes',
@@ -31,12 +34,14 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
   late final TabController _tabController;
 
   List<QueryDocumentSnapshot> _todosLosSocios = [];
+  List<QueryDocumentSnapshot> _todosLosClientes = [];
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
     _cargarSocios();
+    _cargarClientes();
   }
 
   @override
@@ -48,6 +53,90 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
   Future<void> _cargarSocios() async {
     final snap = await _firestore.collection('socios').get();
     if (mounted) setState(() => _todosLosSocios = snap.docs);
+  }
+
+  Future<void> _cargarClientes() async {
+    final snap = await _firestore.collection('clientes').get();
+    if (mounted) setState(() => _todosLosClientes = snap.docs);
+  }
+
+  // 🧾 Alta rápida de Cliente no-socio desde este mismo diálogo, igual
+  // patrón que canchas_page.dart — para no obligar al staff a ir primero
+  // al padrón de Clientes sólo para poder asignarle un turno fijo.
+  Future<Map<String, dynamic>?> _crearClienteRapido(
+    BuildContext context,
+    String nombreSugerido,
+  ) async {
+    final nombreCtrl = TextEditingController(text: nombreSugerido);
+    final dniCtrl = TextEditingController();
+    final telefonoCtrl = TextEditingController();
+
+    final creado = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => OquaDialog(
+        title: const Text('Nuevo Cliente'),
+        content: SizedBox(
+          width: 340,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nombreCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Nombre y Apellido',
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: dniCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'DNI (opcional)'),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: telefonoCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(
+                  labelText: 'Teléfono (opcional)',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final nombre = nombreCtrl.text.trim();
+              if (nombre.isEmpty) return;
+              Navigator.pop(ctx, {
+                'id': '',
+                'nombre': nombre,
+                'dni': dniCtrl.text.trim(),
+                'telefono': telefonoCtrl.text.trim(),
+              });
+            },
+            child: const Text('Crear y Vincular'),
+          ),
+        ],
+      ),
+    );
+    if (creado == null) return null;
+
+    final ref = _firestore.collection('clientes').doc();
+    await ref.set({
+      'nombre': creado['nombre'],
+      'dni': creado['dni'],
+      'telefono': creado['telefono'],
+      'email': null,
+      'notas': null,
+      'fechaAlta': FieldValue.serverTimestamp(),
+    });
+    _cargarClientes();
+    return {...creado, 'id': ref.id};
   }
 
   void _snack(String msg, Color color) {
@@ -69,13 +158,17 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
       return;
     }
 
+    String tipoSel = 'Socio';
     String busquedaSocio = '';
     Map<String, dynamic>? socioSel;
     String? socioIdSel;
+    String busquedaCliente = '';
+    Map<String, dynamic>? clienteSel;
+    String? clienteIdSel;
     String canchaSel = canchas.first;
     int diaSel = 1;
-    int horaSel = 18;
-    int duracionSel = 1;
+    double horaSel = 18;
+    double duracionSel = 1;
 
     await showDialog(
       context: context,
@@ -83,53 +176,156 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
         builder: (ctx, setModalState) {
           final coincidencias = busquedaSocio.trim().isEmpty
               ? const <QueryDocumentSnapshot>[]
-              : _todosLosSocios.where((doc) {
-                  final d = doc.data() as Map<String, dynamic>;
-                  final nombreCompleto =
-                      '${d['nombre'] ?? ''} ${d['apellido'] ?? ''}'
+              : _todosLosSocios
+                    .where((doc) {
+                      final d = doc.data() as Map<String, dynamic>;
+                      final nombreCompleto =
+                          '${d['nombre'] ?? ''} ${d['apellido'] ?? ''}'
+                              .toLowerCase();
+                      return nombreCompleto.contains(
+                        busquedaSocio.toLowerCase(),
+                      );
+                    })
+                    .take(5)
+                    .toList();
+          final coincidenciasClientes = busquedaCliente.trim().isEmpty
+              ? const <QueryDocumentSnapshot>[]
+              : _todosLosClientes
+                    .where((doc) {
+                      final d = doc.data() as Map<String, dynamic>;
+                      final nombre = (d['nombre'] ?? '')
+                          .toString()
                           .toLowerCase();
-                  return nombreCompleto.contains(busquedaSocio.toLowerCase());
-                }).take(5).toList();
+                      final dni = (d['dni'] ?? '').toString().toLowerCase();
+                      return nombre.contains(busquedaCliente.toLowerCase()) ||
+                          dni.contains(busquedaCliente.toLowerCase());
+                    })
+                    .take(5)
+                    .toList();
 
-          return AlertDialog(
+          return OquaDialog(
             title: const Text('Nuevo turno fijo de cancha'),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TextField(
+                  DropdownButtonFormField<String>(
+                    initialValue: tipoSel,
                     decoration: const InputDecoration(
-                      labelText: 'Buscar socio',
+                      labelText: 'Tipo de Cliente',
                     ),
-                    onChanged: (v) => setModalState(() => busquedaSocio = v),
-                  ),
-                  if (socioSel != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Chip(
-                        label: Text(
-                          '${socioSel!['nombre']} ${socioSel!['apellido']}',
-                        ),
-                        onDeleted: () => setModalState(() {
-                          socioSel = null;
-                          socioIdSel = null;
-                        }),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'Socio',
+                        child: Text('Socio del Club'),
                       ),
-                    )
-                  else
-                    ...coincidencias.map((doc) {
-                      final d = doc.data() as Map<String, dynamic>;
-                      return ListTile(
-                        dense: true,
-                        title: Text('${d['nombre']} ${d['apellido']}'),
-                        onTap: () => setModalState(() {
-                          socioSel = d;
-                          socioIdSel = doc.id;
-                          busquedaSocio = '';
-                        }),
-                      );
+                      DropdownMenuItem(
+                        value: 'Externo',
+                        child: Text('Externo (No Socio)'),
+                      ),
+                    ],
+                    onChanged: (v) => setModalState(() {
+                      tipoSel = v ?? 'Socio';
+                      socioSel = null;
+                      socioIdSel = null;
+                      clienteSel = null;
+                      clienteIdSel = null;
                     }),
+                  ),
+                  const SizedBox(height: 8),
+                  if (tipoSel == 'Socio') ...[
+                    TextField(
+                      decoration: const InputDecoration(
+                        labelText: 'Buscar socio',
+                      ),
+                      onChanged: (v) => setModalState(() => busquedaSocio = v),
+                    ),
+                    if (socioSel != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Chip(
+                          label: Text(
+                            '${socioSel!['nombre']} ${socioSel!['apellido']}',
+                          ),
+                          onDeleted: () => setModalState(() {
+                            socioSel = null;
+                            socioIdSel = null;
+                          }),
+                        ),
+                      )
+                    else
+                      ...coincidencias.map((doc) {
+                        final d = doc.data() as Map<String, dynamic>;
+                        return ListTile(
+                          dense: true,
+                          title: Text('${d['nombre']} ${d['apellido']}'),
+                          onTap: () => setModalState(() {
+                            socioSel = d;
+                            socioIdSel = doc.id;
+                            busquedaSocio = '';
+                          }),
+                        );
+                      }),
+                  ] else ...[
+                    TextField(
+                      decoration: const InputDecoration(
+                        labelText: 'Buscar cliente por nombre o DNI',
+                      ),
+                      onChanged: (v) =>
+                          setModalState(() => busquedaCliente = v),
+                    ),
+                    if (clienteSel != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Chip(
+                          label: Text(clienteSel!['nombre'] ?? ''),
+                          onDeleted: () => setModalState(() {
+                            clienteSel = null;
+                            clienteIdSel = null;
+                          }),
+                        ),
+                      )
+                    else ...[
+                      ...coincidenciasClientes.map((doc) {
+                        final d = doc.data() as Map<String, dynamic>;
+                        return ListTile(
+                          dense: true,
+                          title: Text(d['nombre'] ?? ''),
+                          subtitle: Text('DNI: ${d['dni'] ?? 'S/D'}'),
+                          onTap: () => setModalState(() {
+                            clienteSel = d;
+                            clienteIdSel = doc.id;
+                            busquedaCliente = '';
+                          }),
+                        );
+                      }),
+                      if (busquedaCliente.trim().length >= 2)
+                        ListTile(
+                          dense: true,
+                          leading: const Icon(
+                            Icons.person_add_alt_1_rounded,
+                            color: OquaColors.aqua,
+                          ),
+                          title: Text(
+                            '+ Crear nuevo cliente "$busquedaCliente"',
+                          ),
+                          onTap: () async {
+                            final creado = await _crearClienteRapido(
+                              ctx,
+                              busquedaCliente,
+                            );
+                            if (creado != null) {
+                              setModalState(() {
+                                clienteSel = creado;
+                                clienteIdSel = creado['id'] as String;
+                                busquedaCliente = '';
+                              });
+                            }
+                          },
+                        ),
+                    ],
+                  ],
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
                     initialValue: canchaSel,
@@ -159,14 +355,14 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
                   Row(
                     children: [
                       Expanded(
-                        child: DropdownButtonFormField<int>(
+                        child: DropdownButtonFormField<double>(
                           initialValue: horaSel,
                           decoration: const InputDecoration(labelText: 'Hora'),
-                          items: List.generate(16, (i) => 7 + i)
+                          items: List.generate(32, (i) => 7 + i * 0.5)
                               .map(
                                 (h) => DropdownMenuItem(
                                   value: h,
-                                  child: Text('${h.toString().padLeft(2, '0')}:00'),
+                                  child: Text(formatHoraPadel(h)),
                                 ),
                               )
                               .toList(),
@@ -176,13 +372,17 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: DropdownButtonFormField<int>(
+                        child: DropdownButtonFormField<double>(
                           initialValue: duracionSel,
                           decoration: const InputDecoration(
                             labelText: 'Duración',
                           ),
                           items: const [
                             DropdownMenuItem(value: 1, child: Text('1 hora')),
+                            DropdownMenuItem(
+                              value: 1.5,
+                              child: Text('1 hora y media'),
+                            ),
                             DropdownMenuItem(value: 2, child: Text('2 horas')),
                           ],
                           onChanged: (v) => setModalState(
@@ -202,19 +402,28 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
               ),
               ElevatedButton(
                 onPressed: () async {
-                  if (socioIdSel == null) {
+                  if (tipoSel == 'Socio' && socioIdSel == null) {
                     _snack('Elegí un socio de la lista.', Colors.orange);
                     return;
                   }
+                  if (tipoSel != 'Socio' && clienteIdSel == null) {
+                    _snack(
+                      'Elegí un cliente (o creá uno nuevo) de la lista.',
+                      Colors.orange,
+                    );
+                    return;
+                  }
                   Navigator.pop(ctx);
-                  final nombreFinal =
-                      '${socioSel!['nombre'] ?? ''} ${socioSel!['apellido'] ?? ''}'
-                          .trim();
+                  final nombreFinal = tipoSel == 'Socio'
+                      ? ('${socioSel!['nombre'] ?? ''} ${socioSel!['apellido'] ?? ''}'
+                            .trim())
+                      : (clienteSel!['nombre']?.toString() ?? '');
                   try {
                     final resp = await FirebaseFunctions.instance
                         .httpsCallable('crearTurnoRecurrenteCanchaStaff')
                         .call({
-                          'socioId': socioIdSel,
+                          'socioId': tipoSel == 'Socio' ? socioIdSel : null,
+                          'clienteId': tipoSel != 'Socio' ? clienteIdSel : null,
                           'nombreCliente': nombreFinal,
                           'cancha': canchaSel,
                           'diaSemana': diaSel,
@@ -222,10 +431,14 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
                           'duracionHoras': duracionSel,
                         });
                     if (resp.data['success'] == true) {
-                      _snack('Turno fijo asignado a $nombreFinal.', Colors.green);
+                      _snack(
+                        'Turno fijo asignado a $nombreFinal.',
+                        Colors.green,
+                      );
                     } else {
                       _snack(
-                        resp.data['error'] ?? 'No se pudo asignar el turno fijo.',
+                        resp.data['error'] ??
+                            'No se pudo asignar el turno fijo.',
                         Colors.red,
                       );
                     }
@@ -261,13 +474,10 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
       children: [
         Padding(
           padding: const EdgeInsets.all(16),
-          child: SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: _nuevoTurnoFijoCancha,
-              icon: const Icon(Icons.add),
-              label: const Text('Nuevo turno fijo de cancha'),
-            ),
+          child: OquaButton(
+            label: 'Nuevo turno fijo de cancha',
+            icon: Icons.add,
+            onPressed: _nuevoTurnoFijoCancha,
           ),
         ),
         Expanded(
@@ -285,7 +495,7 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
                 return const Center(
                   child: Text(
                     'No hay turnos fijos de cancha activos.',
-                    style: TextStyle(color: Colors.grey),
+                    style: TextStyle(color: OquaColors.textSecondary),
                   ),
                 );
               }
@@ -295,15 +505,25 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
                 itemBuilder: (context, i) {
                   final d = docs[i].data() as Map<String, dynamic>;
                   final dia =
-                      _nombresDias[((d['diaSemana'] as num?)?.toInt() ?? 1) - 1];
+                      _nombresDias[((d['diaSemana'] as num?)?.toInt() ?? 1) -
+                          1];
                   return Card(
                     child: ListTile(
-                      title: Text(d['nombreCliente']?.toString() ?? '-'),
+                      title: Text(
+                        d['nombreCliente']?.toString() ?? '-',
+                        style: const TextStyle(color: OquaColors.textPrimary),
+                      ),
                       subtitle: Text(
-                        '$dia ${d['horaInicio']}:00hs · ${d['cancha']} · \$${d['precio']}',
+                        '$dia '
+                        '${formatHoraPadel(((d['horaInicio'] as num?)?.toDouble()) ?? 0)}hs '
+                        '· ${d['cancha']} · \$${d['precio']}',
+                        style: const TextStyle(color: OquaColors.textSecondary),
                       ),
                       trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline, color: Colors.red),
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          color: OquaColors.danger,
+                        ),
                         tooltip: 'Cancelar turno fijo',
                         onPressed: () => _cancelarTurnoFijoCancha(docs[i].id),
                       ),
@@ -358,7 +578,7 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
+        builder: (ctx, setModalState) => OquaDialog(
           title: const Text('Nueva clase recurrente'),
           content: SingleChildScrollView(
             child: Column(
@@ -375,7 +595,8 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
                   decoration: const InputDecoration(labelText: 'Profesor'),
                   items: profesores
                       .map(
-                        (p) => DropdownMenuItem(value: p, child: Text(p.nombre)),
+                        (p) =>
+                            DropdownMenuItem(value: p, child: Text(p.nombre)),
                       )
                       .toList(),
                   onChanged: (v) =>
@@ -417,7 +638,9 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
                             .map(
                               (h) => DropdownMenuItem(
                                 value: h,
-                                child: Text('${h.toString().padLeft(2, '0')}:00'),
+                                child: Text(
+                                  '${h.toString().padLeft(2, '0')}:00',
+                                ),
                               ),
                             )
                             .toList(),
@@ -490,13 +713,15 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
                         'horaInicio': horaSel,
                         'duracionHoras': duracionSel,
                         'cupoMaximo': int.tryParse(cupoCtrl.text) ?? 4,
-                        'precioPorAlumno': double.tryParse(precioCtrl.text) ?? 0,
+                        'precioPorAlumno':
+                            double.tryParse(precioCtrl.text) ?? 0,
                       });
                   if (resp.data['success'] == true) {
                     _snack('Clase recurrente creada.', Colors.green);
                   } else {
                     _snack(
-                      resp.data['error'] ?? 'No se pudo crear la clase recurrente.',
+                      resp.data['error'] ??
+                          'No se pudo crear la clase recurrente.',
                       Colors.red,
                     );
                   }
@@ -529,7 +754,7 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
       if (clasesConAlumnos.isNotEmpty && mounted) {
         await showDialog(
           context: context,
-          builder: (ctx) => AlertDialog(
+          builder: (ctx) => OquaDialog(
             title: const Text('⚠️ Hay ocurrencias con alumnos anotados'),
             content: SingleChildScrollView(
               child: Column(
@@ -570,13 +795,10 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
       children: [
         Padding(
           padding: const EdgeInsets.all(16),
-          child: SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: _nuevaClaseRecurrente,
-              icon: const Icon(Icons.add),
-              label: const Text('Nueva clase recurrente'),
-            ),
+          child: OquaButton(
+            label: 'Nueva clase recurrente',
+            icon: Icons.add,
+            onPressed: _nuevaClaseRecurrente,
           ),
         ),
         Expanded(
@@ -594,7 +816,7 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
                 return const Center(
                   child: Text(
                     'No hay clases recurrentes activas.',
-                    style: TextStyle(color: Colors.grey),
+                    style: TextStyle(color: OquaColors.textSecondary),
                   ),
                 );
               }
@@ -604,17 +826,25 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
                 itemBuilder: (context, i) {
                   final d = docs[i].data() as Map<String, dynamic>;
                   final dia =
-                      _nombresDias[((d['diaSemana'] as num?)?.toInt() ?? 1) - 1];
+                      _nombresDias[((d['diaSemana'] as num?)?.toInt() ?? 1) -
+                          1];
                   return Card(
                     child: ListTile(
-                      title: Text(d['nombreClase']?.toString() ?? 'Clase de Pádel'),
+                      title: Text(
+                        d['nombreClase']?.toString() ?? 'Clase de Pádel',
+                        style: const TextStyle(color: OquaColors.textPrimary),
+                      ),
                       subtitle: Text(
                         '$dia ${d['horaInicio']}:00hs · ${d['cancha']} · '
                         '${d['profesorNombre']} · cupo ${d['cupoMaximo']} · '
                         '\$${d['precioPorAlumno']}/alumno',
+                        style: const TextStyle(color: OquaColors.textSecondary),
                       ),
                       trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline, color: Colors.red),
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          color: OquaColors.danger,
+                        ),
                         tooltip: 'Cancelar clase recurrente',
                         onPressed: () => _cancelarClaseRecurrente(docs[i].id),
                       ),
@@ -632,14 +862,12 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text('Turnos Fijos'),
-        backgroundColor: const Color(0xFF0F172A),
-        foregroundColor: Colors.white,
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: Colors.tealAccent,
+          indicatorColor: OquaColors.aqua,
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white60,
           tabs: const [

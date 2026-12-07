@@ -16,6 +16,39 @@ class FamiliaService {
     return 0.0;
   }
 
+  /// Único lugar donde vive la regla "escolar vs. familiar vs. promo de
+  /// ingreso NO se acumulan, se aplica el mayor de los tres" — usado tanto
+  /// por la liquidación masiva (`liquidacion_cuotas_service.dart`) como por
+  /// el cobro manual en caja (`pos_caja_page.dart`), para que ambos caminos
+  /// calculen siempre el mismo descuento y no se desincronicen entre sí.
+  /// [descuentoIngresoPorcentaje] ya debe venir resuelto por el llamador
+  /// como 0 si la promo no está vigente para el período que se factura
+  /// (ver `SocioModel.promoIngresoVigenteEn`).
+  ({double porcentaje, String? motivo}) calcularDescuentoCuota({
+    required bool esEstudianteEscuela,
+    required double descuentoEscolarPorcentaje,
+    required int integrantesGrupoFamiliar,
+    double descuentoIngresoPorcentaje = 0.0,
+    String? motivoIngreso,
+  }) {
+    double porcentaje = 0.0;
+    String? motivo;
+    if (esEstudianteEscuela && descuentoEscolarPorcentaje > 0) {
+      porcentaje = descuentoEscolarPorcentaje;
+      motivo = 'Escolar';
+    }
+    final double descuentoFamiliar = descuentoPorTamano(integrantesGrupoFamiliar);
+    if (descuentoFamiliar > porcentaje) {
+      porcentaje = descuentoFamiliar;
+      motivo = 'Familiar';
+    }
+    if (descuentoIngresoPorcentaje > porcentaje) {
+      porcentaje = descuentoIngresoPorcentaje;
+      motivo = motivoIngreso ?? 'Promoción de Ingreso';
+    }
+    return (porcentaje: porcentaje, motivo: motivo);
+  }
+
   Future<int> contarIntegrantesActivos(String grupoFamiliarId) async {
     final snap = await _firestore
         .collection('socios')

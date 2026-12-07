@@ -6,9 +6,16 @@ class ReservaCanchaModel {
   final String cancha;
   final String nombreCliente;
   final String? socioId;
+  // 🧾 Cliente no-socio vinculado al padrón de Clientes (clientes_page.dart)
+  // — null para reservas de socios o para reservas externas viejas que
+  // sólo tienen el nombre suelto en nombreCliente (anteriores a este campo).
+  final String? clienteId;
   final DateTime fecha;
-  final int horaInicio;
-  final int duracionHoras;
+  // 🕐 Antes sólo horas enteras (1 o 2). Ahora admiten ".5" (ej. 18.5 =
+  // 18:30, 1.5 = una hora y media) para la granularidad real de media
+  // hora — ver paddle_ids.dart.
+  final double horaInicio;
+  final double duracionHoras;
   final double precio;
   final String metodoPago;
   final String estadoReserva;
@@ -28,6 +35,7 @@ class ReservaCanchaModel {
     required this.cancha,
     required this.nombreCliente,
     this.socioId,
+    this.clienteId,
     required this.fecha,
     required this.horaInicio,
     required this.duracionHoras,
@@ -44,9 +52,19 @@ class ReservaCanchaModel {
       'cancha': cancha,
       'nombreCliente': nombreCliente,
       'socioId': socioId,
+      'clienteId': clienteId,
       'fecha': Timestamp.fromDate(fecha),
-      'horaInicio': horaInicio,
-      'duracionHoras': duracionHoras,
+      // 🚨 Se guarda como int cuando es un valor entero (la inmensa
+      // mayoría de las reservas) para que todo lo que interpola este
+      // campo directo en un texto (reportes, ledger de caja, mensajes de
+      // WhatsApp) siga mostrando "18hs" y no "18.0hs" como antes de que
+      // existiera la media hora.
+      'horaInicio': horaInicio == horaInicio.roundToDouble()
+          ? horaInicio.toInt()
+          : horaInicio,
+      'duracionHoras': duracionHoras == duracionHoras.roundToDouble()
+          ? duracionHoras.toInt()
+          : duracionHoras,
       'precio': precio,
       'metodoPago': metodoPago,
       'estadoReserva': estadoReserva,
@@ -65,9 +83,10 @@ class ReservaCanchaModel {
       cancha: data['cancha']?.toString() ?? '',
       nombreCliente: data['nombreCliente']?.toString() ?? '',
       socioId: data['socioId']?.toString(),
+      clienteId: data['clienteId']?.toString(),
       fecha: (data['fecha'] as Timestamp?)?.toDate() ?? DateTime.now(),
-      horaInicio: (data['horaInicio'] as num?)?.toInt() ?? 0,
-      duracionHoras: (data['duracionHoras'] as num?)?.toInt() ?? 0,
+      horaInicio: (data['horaInicio'] as num?)?.toDouble() ?? 0,
+      duracionHoras: (data['duracionHoras'] as num?)?.toDouble() ?? 0,
       precio: (data['precio'] as num?)?.toDouble() ?? 0.0,
       metodoPago: data['metodoPago']?.toString() ?? 'Efectivo',
       estadoReserva: data['estadoReserva']?.toString() ?? 'Confirmada',

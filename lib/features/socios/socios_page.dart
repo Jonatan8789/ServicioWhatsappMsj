@@ -7,6 +7,10 @@ import '../cuentas_corrientes/cuenta_corriente_page.dart';
 import '../../pages/plan_pago_dialog.dart';
 import '../../shared/csv_utils.dart';
 import '../../shared/csv_download.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
+
+enum _FiltroSocio { todos, conDeuda, aptoVencido }
 
 class SociosPage extends StatefulWidget {
   final String rolUsuario;
@@ -28,6 +32,7 @@ class SociosPage extends StatefulWidget {
 
 class _SociosPageState extends State<SociosPage> {
   String _terminoBusqueda = "";
+  _FiltroSocio _filtro = _FiltroSocio.todos;
 
   // 💸 Antes esta pantalla streameaba en vivo TODA la colección de socios
   // — cualquier pago, check-in o cambio de saldo de CUALQUIER socio
@@ -102,6 +107,41 @@ class _SociosPageState extends State<SociosPage> {
     }
   }
 
+  List<SocioModel> _aplicarFiltros(List<QueryDocumentSnapshot> docs) {
+    return docs
+        .map((doc) => SocioModel.fromFirestore(doc))
+        .where((socio) {
+          // 🚨 Compara también sin ceros a la izquierda: los ~609 socios
+          // migrados tienen numeroSocio SIN padding ("4"), mientras que el
+          // alta nueva lo guarda con padding ("0004") — sin esto, buscar
+          // "0004" no encontraba al socio migrado con el mismo número.
+          final numeroSinCeros = socio.numeroSocio.replaceFirst(
+            RegExp(r'^0+(?=\d)'),
+            '',
+          );
+          final busquedaSinCeros = _terminoBusqueda.replaceFirst(
+            RegExp(r'^0+(?=\d)'),
+            '',
+          );
+          final coincideBusqueda =
+              socio.nombre.toLowerCase().contains(_terminoBusqueda) ||
+              socio.dni.toLowerCase().contains(_terminoBusqueda) ||
+              socio.numeroSocio.toLowerCase().contains(_terminoBusqueda) ||
+              numeroSinCeros.contains(busquedaSinCeros);
+          if (!coincideBusqueda) return false;
+
+          switch (_filtro) {
+            case _FiltroSocio.todos:
+              return true;
+            case _FiltroSocio.conDeuda:
+              return socio.saldoCuentaCorriente != 0;
+            case _FiltroSocio.aptoVencido:
+              return !vencimientoVigente(socio.vencimientoAptoMedico);
+          }
+        })
+        .toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final bool esAdmin = widget.rolUsuario == 'admin';
@@ -116,47 +156,33 @@ class _SociosPageState extends State<SociosPage> {
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
+                children: [
                   Text(
                     'Gestión de Socios',
-                    style: TextStyle(
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF0F172A),
-                    ),
+                    style: Theme.of(context).textTheme.headlineMedium,
                   ),
-                  Text(
+                  const SizedBox(height: 4),
+                  const Text(
                     'Buscá, administrá y revisá las cuentas de tus clientes.',
-                    style: TextStyle(color: Colors.grey),
+                    style: TextStyle(color: OquaColors.textSecondary),
                   ),
                 ],
               ),
               Row(
                 children: [
-                  OutlinedButton.icon(
+                  OquaButton(
+                    label: 'Exportar CSV',
+                    icon: Icons.download_rounded,
+                    outlined: true,
+                    expand: false,
                     onPressed: _exportarCsv,
-                    icon: const Icon(Icons.download_rounded, size: 18),
-                    label: const Text('Exportar CSV'),
                   ),
                   if (esAdmin) ...[
                     const SizedBox(width: 12),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.teal,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 16,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      icon: const Icon(Icons.add_rounded),
-                      label: const Text(
-                        'Nuevo Socio',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
+                    OquaButton(
+                      label: 'Nuevo Socio',
+                      icon: Icons.add_rounded,
+                      expand: false,
                       onPressed: widget.onNuevoSocio,
                     ),
                   ],
@@ -164,21 +190,15 @@ class _SociosPageState extends State<SociosPage> {
               ),
             ],
           ),
-          const SizedBox(height: 30),
+          const SizedBox(height: 24),
 
           Row(
             children: [
               Expanded(
                 child: TextField(
-                  decoration: InputDecoration(
+                  decoration: const InputDecoration(
                     hintText: 'Buscar por Nombre, DNI o Número de Socio...',
-                    prefixIcon: const Icon(Icons.search, color: Colors.blueGrey),
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
-                    ),
+                    prefixIcon: Icon(Icons.search, color: OquaColors.textSecondary),
                   ),
                   onChanged: (valor) {
                     setState(() {
@@ -187,326 +207,319 @@ class _SociosPageState extends State<SociosPage> {
                   },
                 ),
               ),
+              const SizedBox(width: 8),
               IconButton(
                 tooltip: 'Actualizar padrón',
-                icon: const Icon(Icons.refresh_rounded),
+                icon: const Icon(Icons.refresh_rounded, color: OquaColors.petrol),
                 onPressed: _cargarSocios,
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 12),
+
+          Wrap(
+            spacing: 8,
+            children: [
+              ChoiceChip(
+                label: const Text('Todos'),
+                selected: _filtro == _FiltroSocio.todos,
+                onSelected: (_) => setState(() => _filtro = _FiltroSocio.todos),
+              ),
+              ChoiceChip(
+                label: const Text('Con deuda'),
+                selected: _filtro == _FiltroSocio.conDeuda,
+                onSelected: (_) =>
+                    setState(() => _filtro = _FiltroSocio.conDeuda),
+              ),
+              ChoiceChip(
+                label: const Text('Apto médico vencido'),
+                selected: _filtro == _FiltroSocio.aptoVencido,
+                onSelected: (_) =>
+                    setState(() => _filtro = _FiltroSocio.aptoVencido),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
 
           Expanded(
             child: Builder(
               builder: (context) {
                 if (_sociosDocs == null) {
-                  return const Center(child: CircularProgressIndicator());
+                  return _buildSkeletonList();
                 }
 
                 if (_sociosDocs!.isEmpty) {
-                  return const Center(
-                    child: Text('Aún no hay socios registrados.'),
+                  return _buildEstadoVacio(
+                    icon: Icons.groups_outlined,
+                    texto: 'Aún no hay socios registrados.',
                   );
                 }
 
-                final sociosFiltrados = _sociosDocs!
-                    .map((doc) => SocioModel.fromFirestore(doc))
-                    .where((socio) {
-                      // 🚨 Compara también sin ceros a la izquierda: los
-                      // ~609 socios migrados tienen numeroSocio SIN padding
-                      // ("4"), mientras que el alta nueva lo guarda con
-                      // padding ("0004") — sin esto, buscar "0004" no
-                      // encontraba al socio migrado con el mismo número.
-                      final numeroSinCeros = socio.numeroSocio.replaceFirst(
-                        RegExp(r'^0+(?=\d)'),
-                        '',
-                      );
-                      final busquedaSinCeros = _terminoBusqueda.replaceFirst(
-                        RegExp(r'^0+(?=\d)'),
-                        '',
-                      );
-                      return socio.nombre.toLowerCase().contains(
-                            _terminoBusqueda,
-                          ) ||
-                          socio.dni.toLowerCase().contains(_terminoBusqueda) ||
-                          socio.numeroSocio.toLowerCase().contains(
-                            _terminoBusqueda,
-                          ) ||
-                          numeroSinCeros.contains(busquedaSinCeros);
-                    })
-                    .toList();
+                final sociosFiltrados = _aplicarFiltros(_sociosDocs!);
 
                 if (sociosFiltrados.isEmpty) {
-                  return const Center(
-                    child: Text('No se encontraron socios con esa búsqueda.'),
+                  return _buildEstadoVacio(
+                    icon: Icons.search_off_rounded,
+                    texto: 'No se encontraron socios con esa búsqueda.',
                   );
                 }
 
                 return ListView.builder(
                   itemCount: sociosFiltrados.length,
-                  itemBuilder: (context, index) {
-                    final socio = sociosFiltrados[index];
-                    final bool aptoValido = vencimientoVigente(
-                      socio.vencimientoAptoMedico,
-                    );
-
-                    final bool tieneDeuda = socio.saldoCuentaCorriente != 0;
-
-                    return Card(
-                      elevation: 0,
-                      margin: const EdgeInsets.only(bottom: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: const BorderSide(color: Color(0xFFE2E8F0)),
-                      ),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                          vertical: 12,
-                        ),
-                        leading: CircleAvatar(
-                          radius: 24,
-                          backgroundColor: Colors.teal.withOpacity(0.1),
-                          child: socio.fotoUrl.isNotEmpty
-                              ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(24),
-                                  child: CachedNetworkImage(
-                                    imageUrl: socio.fotoUrl,
-                                    width: 48,
-                                    height: 48,
-                                    fit: BoxFit.cover,
-                                    placeholder: (context, url) =>
-                                        const CircularProgressIndicator(
-                                          color: Colors.teal,
-                                          strokeWidth: 2,
-                                        ),
-                                    errorWidget: (context, url, error) =>
-                                        const Icon(
-                                          Icons.person,
-                                          color: Colors.teal,
-                                        ),
-                                  ),
-                                )
-                              : const Icon(Icons.person, color: Colors.teal),
-                        ),
-                        title: Row(
-                          children: [
-                            Text(
-                              socio.nombre,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                'N° ${socio.numeroSocio}',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.blueGrey,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            if (socio.esEstudianteEscuela) ...[
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.amber.shade50,
-                                  border: Border.all(
-                                    color: Colors.amber.shade200,
-                                  ),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  '🏫 Dto. Escolar ${socio.descuentoEscolarPorcentaje.toStringAsFixed(0)}%',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: Colors.amber.shade900,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 6.0),
-                          child: Wrap(
-                            spacing: 12,
-                            runSpacing: 4,
-                            children: [
-                              Text('${socio.deporte} • DNI: ${socio.dni}'),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.favorite,
-                                    size: 14,
-                                    color: aptoValido
-                                        ? Colors.green
-                                        : Colors.red,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    aptoValido
-                                        ? 'Apto Médico al día'
-                                        : 'APTO VENCIDO',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: aptoValido
-                                          ? Colors.green.shade700
-                                          : Colors.red.shade700,
-                                      fontWeight: aptoValido
-                                          ? FontWeight.normal
-                                          : FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.badge_outlined,
-                                    size: 14,
-                                    color: socio.matriculaAlDia
-                                        ? Colors.green
-                                        : Colors.orange.shade800,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    socio.matriculaAlDia
-                                        ? 'Matrícula Al Día (${socio.fechaPagoMatricula != null ? DateFormat('dd/MM/yy').format(socio.fechaPagoMatricula!) : 'OK'})'
-                                        : 'MATRÍCULA PENDIENTE',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: socio.matriculaAlDia
-                                          ? Colors.green.shade800
-                                          : Colors.orange.shade900,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.event_available,
-                                    size: 14,
-                                    color: Colors.indigo,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    'Último pago: ${socio.ultimoMesPago}',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: Colors.indigo,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: tieneDeuda
-                                    ? Colors.red.withOpacity(0.1)
-                                    : Colors.green.withOpacity(0.1),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                tieneDeuda
-                                    ? 'Debe \$${socio.saldoCuentaCorriente.abs().toStringAsFixed(0)}'
-                                    : 'Al día',
-                                style: TextStyle(
-                                  color: tieneDeuda ? Colors.red : Colors.green,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            if (tieneDeuda)
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.handshake_outlined,
-                                  color: Colors.orange,
-                                  size: 24,
-                                ),
-                                tooltip: 'Refinanciar Deuda (Plan de Pagos)',
-                                onPressed: () =>
-                                    _abrirRefinanciacionSocio(socio),
-                              ),
-                            IconButton(
-                              icon: const Icon(
-                                Icons.visibility_rounded,
-                                color: Colors.teal,
-                              ),
-                              tooltip: 'Ver Ficha',
-                              onPressed: () => widget.onVerSocio(socio),
-                            ),
-                            IconButton(
-                              icon: const Icon(
-                                Icons.attach_money_rounded,
-                                color: Colors.green,
-                              ),
-                              tooltip: 'Cuenta Corriente',
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) =>
-                                        CuentaCorrienteSocioPage(
-                                          socioId: socio.id,
-                                          nombreSocio: socio.nombre,
-                                        ),
-                                  ),
-                                );
-                              },
-                            ),
-                            if (esAdmin)
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.edit_note_rounded,
-                                  color: Colors.blueGrey,
-                                ),
-                                tooltip: 'Editar Socio',
-                                onPressed: () => widget.onEditarSocio(socio),
-                              ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
+                  itemBuilder: (context, index) =>
+                      _buildSocioCard(sociosFiltrados[index]),
                 );
               },
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildEstadoVacio({required IconData icon, required String texto}) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 40, color: OquaColors.textSecondary),
+          const SizedBox(height: 12),
+          Text(texto, style: const TextStyle(color: OquaColors.textSecondary)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSkeletonList() {
+    Widget barra(double width, {double height = 12}) => Container(
+          width: width,
+          height: height,
+          decoration: BoxDecoration(
+            color: OquaColors.surfaceBorder,
+            borderRadius: BorderRadius.circular(4),
+          ),
+        );
+
+    return ListView.builder(
+      itemCount: 6,
+      itemBuilder: (context, index) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: OquaCard(
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor: OquaColors.surfaceBorder,
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    barra(160),
+                    const SizedBox(height: 8),
+                    barra(220, height: 10),
+                  ],
+                ),
+              ),
+              barra(80, height: 28),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSocioCard(SocioModel socio) {
+    final bool aptoValido = vencimientoVigente(socio.vencimientoAptoMedico);
+    final bool tieneDeuda = socio.saldoCuentaCorriente != 0;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: OquaCard(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CircleAvatar(
+              radius: 24,
+              backgroundColor: OquaColors.aqua.withValues(alpha: 0.12),
+              child: socio.fotoUrl.isNotEmpty
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(24),
+                      child: CachedNetworkImage(
+                        imageUrl: socio.fotoUrl,
+                        width: 48,
+                        height: 48,
+                        fit: BoxFit.cover,
+                        placeholder: (context, url) =>
+                            const CircularProgressIndicator(
+                              color: OquaColors.aqua,
+                              strokeWidth: 2,
+                            ),
+                        errorWidget: (context, url, error) =>
+                            const Icon(Icons.person, color: OquaColors.aqua),
+                      ),
+                    )
+                  : const Icon(Icons.person, color: OquaColors.aqua),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 10,
+                    runSpacing: 6,
+                    children: [
+                      Text(
+                        socio.nombre,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: OquaColors.textPrimary,
+                        ),
+                      ),
+                      OquaBadge(label: 'N° ${socio.numeroSocio}'),
+                      if (socio.esEstudianteEscuela)
+                        OquaBadge(
+                          label:
+                              '🏫 Dto. Escolar ${socio.descuentoEscolarPorcentaje.toStringAsFixed(0)}%',
+                          color: OquaColors.warning,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${socio.deporte} • DNI: ${socio.dni}',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: OquaColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 14,
+                    runSpacing: 4,
+                    children: [
+                      _buildEstadoInline(
+                        icon: Icons.favorite,
+                        texto: aptoValido
+                            ? 'Apto Médico al día'
+                            : 'APTO VENCIDO',
+                        color: aptoValido
+                            ? OquaColors.success
+                            : OquaColors.danger,
+                        destacar: !aptoValido,
+                      ),
+                      _buildEstadoInline(
+                        icon: Icons.badge_outlined,
+                        texto: socio.matriculaAlDia
+                            ? 'Matrícula Al Día (${socio.fechaPagoMatricula != null ? DateFormat('dd/MM/yy').format(socio.fechaPagoMatricula!) : 'OK'})'
+                            : 'MATRÍCULA PENDIENTE',
+                        color: socio.matriculaAlDia
+                            ? OquaColors.success
+                            : OquaColors.warning,
+                        destacar: !socio.matriculaAlDia,
+                      ),
+                      _buildEstadoInline(
+                        icon: Icons.event_available,
+                        texto: 'Último pago: ${socio.ultimoMesPago}',
+                        color: OquaColors.aqua,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                OquaBadge(
+                  label: tieneDeuda
+                      ? 'Debe \$${socio.saldoCuentaCorriente.abs().toStringAsFixed(0)}'
+                      : 'Al día',
+                  color: tieneDeuda ? OquaColors.danger : OquaColors.success,
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (tieneDeuda)
+                      IconButton(
+                        icon: const Icon(
+                          Icons.handshake_outlined,
+                          color: OquaColors.warning,
+                        ),
+                        tooltip: 'Refinanciar Deuda (Plan de Pagos)',
+                        onPressed: () => _abrirRefinanciacionSocio(socio),
+                      ),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.visibility_rounded,
+                        color: OquaColors.aqua,
+                      ),
+                      tooltip: 'Ver Ficha',
+                      onPressed: () => widget.onVerSocio(socio),
+                    ),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.attach_money_rounded,
+                        color: OquaColors.success,
+                      ),
+                      tooltip: 'Cuenta Corriente',
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => CuentaCorrienteSocioPage(
+                              socioId: socio.id,
+                              nombreSocio: socio.nombre,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    if (widget.rolUsuario == 'admin')
+                      IconButton(
+                        icon: const Icon(
+                          Icons.edit_note_rounded,
+                          color: OquaColors.textSecondary,
+                        ),
+                        tooltip: 'Editar Socio',
+                        onPressed: () => widget.onEditarSocio(socio),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEstadoInline({
+    required IconData icon,
+    required String texto,
+    required Color color,
+    bool destacar = false,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: 4),
+        Text(
+          texto,
+          style: TextStyle(
+            fontSize: 11,
+            color: color,
+            fontWeight: destacar ? FontWeight.bold : FontWeight.w500,
+          ),
+        ),
+      ],
     );
   }
 }

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'producto_buffet_model.dart';
 import '../inventario/inventario_general_page.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class MenuBuffetPage extends StatefulWidget {
   const MenuBuffetPage({super.key});
@@ -32,10 +34,10 @@ class _MenuBuffetPageState extends State<MenuBuffetPage> {
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) => AlertDialog(
+        builder: (context, setModalState) => OquaDialog(
           title: const Row(
             children: [
-              Icon(Icons.trending_up_rounded, color: Colors.indigo),
+              Icon(Icons.trending_up_rounded, color: OquaColors.aqua),
               SizedBox(width: 8),
               Text('Ajuste Masivo de Precios'),
             ],
@@ -46,7 +48,7 @@ class _MenuBuffetPageState extends State<MenuBuffetPage> {
             children: [
               const Text(
                 'Incrementá o reducí los precios de venta al público de toda una categoría:',
-                style: TextStyle(fontSize: 13, color: Colors.blueGrey),
+                style: TextStyle(fontSize: 13, color: OquaColors.textSecondary),
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
@@ -81,7 +83,7 @@ class _MenuBuffetPageState extends State<MenuBuffetPage> {
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.indigo,
+                backgroundColor: OquaColors.petrol,
                 foregroundColor: Colors.white,
               ),
               onPressed: () async {
@@ -123,7 +125,7 @@ class _MenuBuffetPageState extends State<MenuBuffetPage> {
                       content: Text(
                         '✅ Se actualizaron $modificados artículos en $catSeleccionada ($porcentaje%).',
                       ),
-                      backgroundColor: Colors.green,
+                      backgroundColor: OquaColors.success,
                     ),
                   );
                 }
@@ -179,7 +181,8 @@ class _MenuBuffetPageState extends State<MenuBuffetPage> {
       context: context,
       builder: (context) {
         return StatefulBuilder(
-          builder: (context, setModalState) => AlertDialog(
+          builder: (context, setModalState) => OquaDialog(
+            maxWidth: 600,
             title: Text(
               producto == null
                   ? 'Nuevo Artículo / Combo'
@@ -199,14 +202,14 @@ class _MenuBuffetPageState extends State<MenuBuffetPage> {
                           '¿Es un Combo de productos?',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: Colors.indigo,
+                            color: OquaColors.aqua,
                           ),
                         ),
                         subtitle: const Text(
                           'Habilita la baja de stock múltiple de sus componentes.',
                         ),
                         value: esCombo,
-                        activeThumbColor: Colors.indigo,
+                        activeThumbColor: OquaColors.aqua,
                         onChanged: (val) => setModalState(() => esCombo = val),
                       ),
                       const Divider(),
@@ -352,15 +355,15 @@ class _MenuBuffetPageState extends State<MenuBuffetPage> {
                           'Estructura del Combo (Componentes):',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: Colors.blueGrey,
+                            color: OquaColors.textSecondary,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.grey.shade50,
-                            border: Border.all(color: Colors.grey.shade300),
+                            color: OquaColors.surfaceMuted,
+                            border: Border.all(color: OquaColors.surfaceBorder),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: StreamBuilder<QuerySnapshot>(
@@ -467,7 +470,7 @@ class _MenuBuffetPageState extends State<MenuBuffetPage> {
                                             IconButton(
                                               icon: const Icon(
                                                 Icons.delete,
-                                                color: Colors.red,
+                                                color: OquaColors.danger,
                                               ),
                                               onPressed: () => setModalState(
                                                 () => componentesSeleccionados
@@ -537,7 +540,7 @@ class _MenuBuffetPageState extends State<MenuBuffetPage> {
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0F172A),
+                  backgroundColor: OquaColors.petrol,
                   foregroundColor: Colors.white,
                 ),
                 onPressed: () async {
@@ -609,7 +612,7 @@ class _MenuBuffetPageState extends State<MenuBuffetPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
           Navigator.push(
@@ -617,27 +620,18 @@ class _MenuBuffetPageState extends State<MenuBuffetPage> {
             MaterialPageRoute(
               builder: (context) => Scaffold(
                 appBar: AppBar(
-                  backgroundColor: const Color(0xFF1E293B),
                   leading: IconButton(
                     icon: const Icon(Icons.arrow_back, color: Colors.white),
                     onPressed: () => Navigator.pop(context),
                   ),
-                  title: const Text(
-                    'Volver al Menú del Buffet',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  elevation: 0,
+                  title: const Text('Volver al Menú del Buffet'),
                 ),
                 body: const InventarioGeneralPage(),
               ),
             ),
           );
         },
-        backgroundColor: Colors.orange.shade700,
+        backgroundColor: OquaColors.warning,
         icon: const Icon(Icons.inventory_2_rounded, color: Colors.white),
         label: const Text(
           'Ir a Central de Inventario',
@@ -660,18 +654,18 @@ class _MenuBuffetPageState extends State<MenuBuffetPage> {
                       style: TextStyle(
                         fontSize: 32,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF0F172A),
+                        color: OquaColors.textPrimary,
                       ),
                     ),
                     Text(
                       'Administrá los costos, precios de venta, alertas de stock mínimo y combos articulados del buffet.',
-                      style: TextStyle(color: Colors.grey),
+                      style: TextStyle(color: OquaColors.textSecondary),
                     ),
                   ],
                 ),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.indigo,
+                    backgroundColor: OquaColors.petrol,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
@@ -692,16 +686,6 @@ class _MenuBuffetPageState extends State<MenuBuffetPage> {
               decoration: InputDecoration(
                 hintText: 'Buscar por nombre o escanear código de barras...',
                 prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: Colors.grey.shade300),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: Colors.grey.shade300),
-                ),
               ),
               onChanged: (value) =>
                   setState(() => _searchQuery = value.toLowerCase()),
@@ -724,7 +708,7 @@ class _MenuBuffetPageState extends State<MenuBuffetPage> {
                         ),
                       ),
                       selected: seleccionado,
-                      selectedColor: Colors.orange.shade100,
+                      selectedColor: OquaColors.mint,
                       onSelected: (bool selected) {
                         if (selected) setState(() => _categoriaFiltro = cat);
                       },
@@ -796,12 +780,12 @@ class _MenuBuffetPageState extends State<MenuBuffetPage> {
                           borderRadius: BorderRadius.circular(16),
                           side: BorderSide(
                             color: stockCritico
-                                ? Colors.red.shade400
-                                : Colors.grey.shade200,
+                                ? OquaColors.danger.withValues(alpha: 0.5)
+                                : OquaColors.surfaceBorder,
                             width: stockCritico ? 2 : 1,
                           ),
                         ),
-                        color: Colors.white,
+                        color: OquaColors.surface,
                         elevation: 0,
                         child: Padding(
                           padding: const EdgeInsets.all(16.0),
@@ -819,10 +803,10 @@ class _MenuBuffetPageState extends State<MenuBuffetPage> {
                                     ),
                                     decoration: BoxDecoration(
                                       color: prod.esCombo
-                                          ? Colors.orange.shade100
+                                          ? OquaColors.warningSoft
                                           : (stockCritico
-                                                ? Colors.red.shade100
-                                                : Colors.grey.shade100),
+                                                ? OquaColors.dangerSoft
+                                                : OquaColors.surfaceMuted),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Text(
@@ -835,16 +819,16 @@ class _MenuBuffetPageState extends State<MenuBuffetPage> {
                                         fontSize: 10,
                                         fontWeight: FontWeight.bold,
                                         color: prod.esCombo
-                                            ? Colors.orange.shade900
+                                            ? OquaColors.warning
                                             : (stockCritico
-                                                  ? Colors.red.shade900
-                                                  : Colors.blueGrey),
+                                                  ? OquaColors.danger
+                                                  : OquaColors.textSecondary),
                                       ),
                                     ),
                                   ),
                                   Switch(
                                     value: prod.disponible,
-                                    activeThumbColor: Colors.green,
+                                    activeThumbColor: OquaColors.success,
                                     onChanged: (val) => _firestore
                                         .collection('inventario_general')
                                         .doc(prod.id)
@@ -873,8 +857,8 @@ class _MenuBuffetPageState extends State<MenuBuffetPage> {
                                         : 'Stock: ${prod.stock} un.',
                                     style: TextStyle(
                                       color: stockCritico
-                                          ? Colors.red.shade700
-                                          : Colors.blueGrey,
+                                          ? OquaColors.danger
+                                          : OquaColors.textSecondary,
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -883,7 +867,7 @@ class _MenuBuffetPageState extends State<MenuBuffetPage> {
                                     Text(
                                       'Margen: +${margenPorcentaje.toStringAsFixed(0)}%',
                                       style: const TextStyle(
-                                        color: Colors.teal,
+                                        color: OquaColors.aqua,
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,
                                       ),
@@ -900,13 +884,13 @@ class _MenuBuffetPageState extends State<MenuBuffetPage> {
                                     style: TextStyle(
                                       fontSize: 22,
                                       fontWeight: FontWeight.bold,
-                                      color: Colors.green.shade700,
+                                      color: OquaColors.success,
                                     ),
                                   ),
                                   IconButton(
                                     icon: const Icon(
                                       Icons.edit_rounded,
-                                      color: Colors.blueGrey,
+                                      color: OquaColors.textSecondary,
                                     ),
                                     onPressed: () =>
                                         _mostrarFormularioProducto(prod),

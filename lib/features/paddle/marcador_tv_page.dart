@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../theme/oqua_colors.dart';
 import 'padel_score_engine.dart';
 
-const _kFondoOscuro = Color(0xFF0F172A);
-const _kPrimary = Color(0xFF0A3B43);
+const _kFondoOscuro = OquaColors.petrol;
+const _kPrimary = OquaColors.petrol;
 
 /// Pantalla de TV / proyector de cancha: marcador de alto contraste pensado
 /// para leerse a distancia. Se queda escuchando en vivo el documento de
@@ -87,14 +88,14 @@ class _Screensaver extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
             decoration: BoxDecoration(
-              color: Colors.green.withValues(alpha: 0.15),
+              color: OquaColors.success.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: Colors.greenAccent),
+              border: Border.all(color: OquaColors.success),
             ),
             child: const Text(
               'CANCHA DISPONIBLE',
               style: TextStyle(
-                color: Colors.greenAccent,
+                color: OquaColors.success,
                 fontWeight: FontWeight.bold,
                 letterSpacing: 2,
               ),
@@ -186,14 +187,14 @@ class _MarcadorEnVivo extends StatelessWidget {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.amber.withValues(alpha: 0.15),
+                  color: OquaColors.warning.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: Colors.amber),
+                  border: Border.all(color: OquaColors.warning),
                 ),
                 child: const Text(
                   'TIE-BREAK',
                   style: TextStyle(
-                    color: Colors.amber,
+                    color: OquaColors.warning,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 3,
                   ),
@@ -233,7 +234,7 @@ class _MarcadorEnVivo extends StatelessWidget {
             const Text(
               '🏆 PARTIDO FINALIZADO',
               style: TextStyle(
-                color: Colors.greenAccent,
+                color: OquaColors.success,
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
               ),
@@ -277,7 +278,7 @@ class _MarcadorEnVivo extends StatelessWidget {
             if (sirviendo) ...[
               const Icon(
                 Icons.sports_tennis,
-                color: Colors.amber,
+                color: OquaColors.warning,
                 size: 28,
               ),
               const SizedBox(width: 8),

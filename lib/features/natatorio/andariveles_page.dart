@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 import 'andarivel_reserva_model.dart';
 import 'andarivel_reserva_repository.dart';
 
@@ -130,11 +132,9 @@ class _AndarivelesPageState extends State<AndarivelesPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text('Andariveles - Natatorio'),
-        backgroundColor: const Color(0xFF0F172A),
-        foregroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.settings),
@@ -154,7 +154,10 @@ class _AndarivelesPageState extends State<AndarivelesPage> {
                     children: [
                       Text(
                         'Fecha: ${_fechaSeleccionada.day}/${_fechaSeleccionada.month}/${_fechaSeleccionada.year}',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: OquaColors.textPrimary,
+                        ),
                       ),
                       TextButton.icon(
                         icon: const Icon(Icons.calendar_month),
@@ -211,6 +214,7 @@ class _AndarivelesPageState extends State<AndarivelesPage> {
                                       style: const TextStyle(
                                         fontWeight: FontWeight.bold,
                                         fontSize: 16,
+                                        color: OquaColors.textPrimary,
                                       ),
                                     ),
                                     const SizedBox(height: 8),
@@ -260,21 +264,18 @@ class _AndarivelesPageState extends State<AndarivelesPage> {
                                               ),
                                               decoration: BoxDecoration(
                                                 color: categoria == null
-                                                    ? Colors.green.shade50
+                                                    ? OquaColors.successSoft
                                                     : (lleno
-                                                        ? Colors.red.shade100
-                                                        : Colors
-                                                            .blue.shade50),
+                                                        ? OquaColors.dangerSoft
+                                                        : OquaColors.infoSoft),
                                                 borderRadius:
-                                                    BorderRadius.circular(8),
+                                                    BorderRadius.circular(OquaRadius.sm),
                                                 border: Border.all(
                                                   color: categoria == null
-                                                      ? Colors.green.shade300
+                                                      ? OquaColors.success.withValues(alpha: 0.35)
                                                       : (lleno
-                                                          ? Colors
-                                                              .red.shade300
-                                                          : Colors
-                                                              .blue.shade300),
+                                                          ? OquaColors.danger.withValues(alpha: 0.35)
+                                                          : OquaColors.info.withValues(alpha: 0.35)),
                                                 ),
                                               ),
                                               child: Column(
@@ -284,6 +285,7 @@ class _AndarivelesPageState extends State<AndarivelesPage> {
                                                     style: const TextStyle(
                                                       fontWeight:
                                                           FontWeight.bold,
+                                                      color: OquaColors.textPrimary,
                                                     ),
                                                   ),
                                                   Text(
@@ -292,6 +294,7 @@ class _AndarivelesPageState extends State<AndarivelesPage> {
                                                         : '$categoria · $ocupados/$cupoMaximo',
                                                     style: const TextStyle(
                                                       fontSize: 11,
+                                                      color: OquaColors.textSecondary,
                                                     ),
                                                     textAlign:
                                                         TextAlign.center,
@@ -369,7 +372,7 @@ class _AndarivelesPageState extends State<AndarivelesPage> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
           final cupoMaximo = _cupoPorCategoria[categoriaElegida] ?? 0;
-          return AlertDialog(
+          return OquaDialog(
             title: Text('$andarivel · ${hora.toString().padLeft(2, '0')}:00 hs'),
             content: SizedBox(
               width: 380,
@@ -391,7 +394,7 @@ class _AndarivelesPageState extends State<AndarivelesPage> {
                           trailing: IconButton(
                             icon: const Icon(
                               Icons.delete_outline,
-                              color: Colors.red,
+                              color: OquaColors.danger,
                             ),
                             onPressed: () async {
                               await cancelarAndariveloAtomica(
@@ -456,9 +459,9 @@ class _AndarivelesPageState extends State<AndarivelesPage> {
                             margin: const EdgeInsets.only(top: 6),
                             decoration: BoxDecoration(
                               border: Border.all(
-                                color: const Color(0xFFE2E8F0),
+                                color: OquaColors.surfaceBorder,
                               ),
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(OquaRadius.sm),
                             ),
                             child: Builder(
                               builder: (_) {
@@ -485,7 +488,7 @@ class _AndarivelesPageState extends State<AndarivelesPage> {
                                     padding: EdgeInsets.all(12),
                                     child: Text(
                                       'Sin coincidencias.',
-                                      style: TextStyle(color: Colors.grey),
+                                      style: TextStyle(color: OquaColors.textSecondary),
                                     ),
                                   );
                                 }
@@ -514,15 +517,15 @@ class _AndarivelesPageState extends State<AndarivelesPage> {
                           ),
                       ] else
                         Card(
-                          color: const Color(0xFFEFF6FF),
+                          color: OquaColors.mint,
                           child: ListTile(
                             leading: const Icon(
                               Icons.check_circle,
-                              color: Colors.blue,
+                              color: OquaColors.aqua,
                             ),
                             title: Text(socioElegido!['nombre'] ?? ''),
                             trailing: IconButton(
-                              icon: const Icon(Icons.close, color: Colors.red),
+                              icon: const Icon(Icons.close, color: OquaColors.danger),
                               onPressed: () =>
                                   setModalState(() => socioElegido = null),
                             ),
@@ -533,7 +536,7 @@ class _AndarivelesPageState extends State<AndarivelesPage> {
                         padding: EdgeInsets.only(top: 4),
                         child: Text(
                           'Cupo completo para este turno.',
-                          style: TextStyle(color: Colors.red),
+                          style: TextStyle(color: OquaColors.danger),
                         ),
                       ),
                   ],
@@ -613,7 +616,7 @@ class _AndarivelesPageState extends State<AndarivelesPage> {
 
     await showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => OquaDialog(
         title: const Text('Configurar Natatorio'),
         content: SizedBox(
           width: 380,

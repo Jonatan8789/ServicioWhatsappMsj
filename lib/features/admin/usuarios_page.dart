@@ -3,6 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import '../auth/auth_services.dart';
 import '../../services/auditoria_service.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class UsuariosPage extends StatelessWidget {
   const UsuariosPage({super.key});
@@ -165,19 +167,21 @@ class UsuariosPage extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF0F172A),
+                  color: OquaColors.textPrimary,
                 ),
               ),
-              OutlinedButton.icon(
+              OquaButton(
+                label: 'Sincronizar Permisos (1 vez)',
+                icon: Icons.sync_rounded,
+                outlined: true,
+                expand: false,
                 onPressed: () => _sincronizarPermisos(context),
-                icon: const Icon(Icons.sync_rounded, size: 18),
-                label: const Text('Sincronizar Permisos (1 vez)'),
               ),
             ],
           ),
           const Text(
             'Gestiona los perfiles, permisos, contraseñas y estados de acceso al sistema.',
-            style: TextStyle(color: Colors.grey),
+            style: TextStyle(color: OquaColors.textSecondary),
           ),
           const SizedBox(height: 40),
 
@@ -220,7 +224,7 @@ class UsuariosPage extends StatelessWidget {
                       margin: const EdgeInsets.only(bottom: 16),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
-                        side: const BorderSide(color: Color(0xFFE2E8F0)),
+                        side: BorderSide(color: OquaColors.surfaceBorder),
                       ),
                       child: ListTile(
                         contentPadding: const EdgeInsets.symmetric(
@@ -229,13 +233,13 @@ class UsuariosPage extends StatelessWidget {
                         ),
                         leading: CircleAvatar(
                           backgroundColor: estaActivo
-                              ? const Color(0xFF1E293B).withValues(alpha: 0.1)
-                              : Colors.redAccent.withValues(alpha: 0.1),
+                              ? OquaColors.petrol.withValues(alpha: 0.1)
+                              : OquaColors.danger.withValues(alpha: 0.1),
                           child: Icon(
                             Icons.person,
                             color: estaActivo
-                                ? const Color(0xFF1E293B)
-                                : Colors.redAccent,
+                                ? OquaColors.petrol
+                                : OquaColors.danger,
                           ),
                         ),
                         title: Text(
@@ -246,15 +250,15 @@ class UsuariosPage extends StatelessWidget {
                                 ? TextDecoration.none
                                 : TextDecoration.lineThrough,
                             color: estaActivo
-                                ? const Color(0xFF0F172A)
-                                : Colors.grey,
+                                ? OquaColors.textPrimary
+                                : OquaColors.textSecondary,
                           ),
                         ),
                         subtitle: Text(
                           'ID: $uid',
                           style: const TextStyle(
                             fontSize: 12,
-                            color: Colors.grey,
+                            color: OquaColors.textSecondary,
                           ),
                         ),
 
@@ -268,8 +272,8 @@ class UsuariosPage extends StatelessWidget {
                                   : 'Habilitar acceso',
                               child: Switch(
                                 value: estaActivo,
-                                activeThumbColor: Colors.teal,
-                                inactiveThumbColor: Colors.redAccent,
+                                activeThumbColor: OquaColors.aqua,
+                                inactiveThumbColor: OquaColors.danger,
                                 onChanged: (bool nuevoValor) {
                                   _cambiarEstadoActivo(
                                     context,
@@ -288,14 +292,14 @@ class UsuariosPage extends StatelessWidget {
                               value: rolActual,
                               icon: const Icon(
                                 Icons.arrow_drop_down,
-                                color: Colors.blueGrey,
+                                color: OquaColors.textSecondary,
                               ),
                               underline: const SizedBox(),
                               style: TextStyle(
                                 fontWeight: FontWeight.w600,
                                 color: estaActivo
-                                    ? const Color(0xFF0F172A)
-                                    : Colors.grey,
+                                    ? OquaColors.textPrimary
+                                    : OquaColors.textSecondary,
                               ),
                               onChanged: estaActivo
                                   ? (String? nuevoValor) {
@@ -339,7 +343,7 @@ class UsuariosPage extends StatelessWidget {
                               child: IconButton(
                                 icon: const Icon(
                                   Icons.lock_reset_rounded,
-                                  color: Colors.blueGrey,
+                                  color: OquaColors.petrol,
                                 ),
                                 onPressed: estaActivo
                                     ? () {

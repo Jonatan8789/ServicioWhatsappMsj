@@ -3,6 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'partido_abierto_model.dart';
 import 'reserva_cancha_model.dart';
 import 'reserva_cancha_repository.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class AdminPartidosAbiertosPage extends StatefulWidget {
   const AdminPartidosAbiertosPage({super.key});
@@ -26,7 +28,7 @@ class _AdminPartidosAbiertosPageState
   Future<void> _cancelarPartido(PartidoAbiertoModel partido) async {
     final confirmar = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => OquaDialog(
         title: const Text('¿Cancelar este Partido Abierto?'),
         content: Text(
           'Se liberará la cancha ${partido.cancha} '
@@ -40,7 +42,7 @@ class _AdminPartidosAbiertosPageState
             child: const Text('Volver'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(backgroundColor: OquaColors.danger),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text(
               'Cancelar partido',
@@ -65,8 +67,8 @@ class _AdminPartidosAbiertosPageState
           cancha: partido.cancha,
           nombreCliente: '',
           fecha: partido.fecha,
-          horaInicio: partido.horaInicio,
-          duracionHoras: partido.duracionHoras,
+          horaInicio: partido.horaInicio.toDouble(),
+          duracionHoras: partido.duracionHoras.toDouble(),
           precio: partido.precioTotal,
           metodoPago: '',
         ),
@@ -81,11 +83,9 @@ class _AdminPartidosAbiertosPageState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text('Partidos Abiertos'),
-        backgroundColor: const Color(0xFF0F172A),
-        foregroundColor: Colors.white,
       ),
       body: StreamBuilder<QuerySnapshot>(
         stream: _firestore
@@ -110,7 +110,7 @@ class _AdminPartidosAbiertosPageState
             return const Center(
               child: Text(
                 'Todavía no se creó ningún Partido Abierto.',
-                style: TextStyle(color: Colors.grey),
+                style: TextStyle(color: OquaColors.textSecondary),
               ),
             );
           }
@@ -121,8 +121,8 @@ class _AdminPartidosAbiertosPageState
             itemBuilder: (context, i) {
               final p = partidos[i];
               final colorEstado = p.estado == 'Completo'
-                  ? Colors.green
-                  : (p.estado == 'Cancelado' ? Colors.grey : Colors.blue);
+                  ? OquaColors.success
+                  : (p.estado == 'Cancelado' ? OquaColors.textSecondary : OquaColors.aqua);
               return Card(
                 margin: const EdgeInsets.only(bottom: 10),
                 child: ListTile(
@@ -146,7 +146,7 @@ class _AdminPartidosAbiertosPageState
                       : IconButton(
                           icon: const Icon(
                             Icons.cancel_outlined,
-                            color: Colors.red,
+                            color: OquaColors.danger,
                           ),
                           onPressed: () => _cancelarPartido(p),
                         ),

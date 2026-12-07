@@ -3,6 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:natatorio_app/features/profesores/profesor_model.dart';
 import 'package:natatorio_app/features/asistencias/asistencia_model.dart';
 import 'package:natatorio_app/services/registro_horas_profesores_service.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class NominaDiariaPage extends StatefulWidget {
   const NominaDiariaPage({super.key});
@@ -88,7 +90,7 @@ class _NominaDiariaPageState extends State<NominaDiariaPage> {
   Widget build(BuildContext context) {
     final DateTime hoy = DateTime.now();
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       body: Padding(
         padding: const EdgeInsets.all(40.0),
         child: Row(
@@ -97,13 +99,8 @@ class _NominaDiariaPageState extends State<NominaDiariaPage> {
             // PANEL IZQUIERDO: Profesores
             Expanded(
               flex: 5,
-              child: Container(
+              child: OquaCard(
                 padding: const EdgeInsets.all(32),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -112,6 +109,7 @@ class _NominaDiariaPageState extends State<NominaDiariaPage> {
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
+                        color: OquaColors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 24),
@@ -168,26 +166,21 @@ class _NominaDiariaPageState extends State<NominaDiariaPage> {
                                 trailing: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    ElevatedButton(
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: Colors.teal,
-                                        foregroundColor: Colors.white,
-                                      ),
+                                    OquaButton(
+                                      label: 'Entrada',
+                                      expand: false,
                                       onPressed: () => _registrarAsistencia(
                                         profe,
                                         'Entrada',
                                       ),
-                                      child: const Text('Entrada'),
                                     ),
                                     const SizedBox(width: 8),
-                                    ElevatedButton(
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: Colors.amber.shade700,
-                                        foregroundColor: Colors.white,
-                                      ),
+                                    OquaButton(
+                                      label: 'Salida',
+                                      expand: false,
+                                      accentColor: OquaColors.warning,
                                       onPressed: () =>
                                           _registrarAsistencia(profe, 'Salida'),
-                                      child: const Text('Salida'),
                                     ),
                                   ],
                                 ),
@@ -205,13 +198,8 @@ class _NominaDiariaPageState extends State<NominaDiariaPage> {
             // PANEL DERECHO: Historial
             Expanded(
               flex: 4,
-              child: Container(
+              child: OquaCard(
                 padding: const EdgeInsets.all(32),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -220,6 +208,7 @@ class _NominaDiariaPageState extends State<NominaDiariaPage> {
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
+                        color: OquaColors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 24),
@@ -256,7 +245,7 @@ class _NominaDiariaPageState extends State<NominaDiariaPage> {
                                   esEntrada
                                       ? Icons.check_circle
                                       : Icons.remove_circle,
-                                  color: esEntrada ? Colors.teal : Colors.amber,
+                                  color: esEntrada ? OquaColors.aqua : OquaColors.warning,
                                 ),
                                 title: Text(asistencia.nombreProfesor),
                                 subtitle: Text(asistencia.tipo),

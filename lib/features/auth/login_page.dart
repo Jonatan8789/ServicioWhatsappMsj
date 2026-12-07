@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 import 'auth_services.dart';
 import '../dashboard/dashboard_page.dart';
 import '../socios/socio_dashboard_page.dart'; // 👈 Import del Dashboard de Socios
@@ -15,17 +15,33 @@ class LoginPage extends StatefulWidget {
   State<LoginPage> createState() => _LoginPageState();
 }
 
-class _LoginPageState extends State<LoginPage> {
+class _LoginPageState extends State<LoginPage>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
   String _modoActual = 'login';
   bool _cargando = false;
 
+  // 🌊 Fase continua de las ondas de fondo (ver OquaWavePainter) — un
+  // AnimationController en loop en vez de un Timer manual, así Flutter se
+  // encarga solo de pausar la animación cuando la pestaña no está visible.
+  late final AnimationController _olasController;
+
+  @override
+  void initState() {
+    super.initState();
+    _olasController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 12),
+    )..repeat();
+  }
+
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _olasController.dispose();
     super.dispose();
   }
 
@@ -53,17 +69,17 @@ class _LoginPageState extends State<LoginPage> {
       builder: (BuildContext dialogContext) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
-            const Color oquaPrimary = Color(0xFF0A3B43);
+            final Color oquaPrimary = OquaColors.petrol;
 
             return AlertDialog(
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
               ),
-              title: const Row(
+              title: Row(
                 children: [
                   Icon(Icons.badge_outlined, color: oquaPrimary),
-                  SizedBox(width: 10),
-                  Text('Vinculación de Socio'),
+                  const SizedBox(width: 10),
+                  const Text('Vinculación de Socio'),
                 ],
               ),
               content: Column(
@@ -81,7 +97,7 @@ class _LoginPageState extends State<LoginPage> {
                     decoration: InputDecoration(
                       labelText: 'Número de DNI',
                       hintText: 'Ej: 38123456',
-                      prefixIcon: const Icon(Icons.pin, color: oquaPrimary),
+                      prefixIcon: Icon(Icons.pin, color: oquaPrimary),
                       filled: true,
                       fillColor: const Color(0xFFF8FAFC),
                       border: OutlineInputBorder(
@@ -178,17 +194,17 @@ class _LoginPageState extends State<LoginPage> {
       builder: (BuildContext dialogContext) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
-            const Color oquaPrimary = Color(0xFF0A3B43);
+            final Color oquaPrimary = OquaColors.petrol;
 
             return AlertDialog(
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
               ),
-              title: const Row(
+              title: Row(
                 children: [
                   Icon(Icons.badge_outlined, color: oquaPrimary),
-                  SizedBox(width: 10),
-                  Text('Vinculación de Profesor'),
+                  const SizedBox(width: 10),
+                  const Text('Vinculación de Profesor'),
                 ],
               ),
               content: Column(
@@ -206,7 +222,7 @@ class _LoginPageState extends State<LoginPage> {
                     decoration: InputDecoration(
                       labelText: 'Número de DNI',
                       hintText: 'Ej: 38123456',
-                      prefixIcon: const Icon(Icons.pin, color: oquaPrimary),
+                      prefixIcon: Icon(Icons.pin, color: oquaPrimary),
                       filled: true,
                       fillColor: const Color(0xFFF8FAFC),
                       border: OutlineInputBorder(
@@ -465,257 +481,289 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    const Color oquaPrimary = Color(0xFF0A3B43);
+    const Color oquaPrimary = OquaColors.petrol;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: Container(
-            padding: const EdgeInsets.all(40),
-            constraints: const BoxConstraints(maxWidth: 420),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: [
-                BoxShadow(
-                  color: oquaPrimary.withValues(alpha: 0.08),
-                  blurRadius: 24,
-                  offset: const Offset(0, 8),
+      backgroundColor: oquaPrimary,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // 🌊 Fondo oscuro de marca con ondas animadas evocando la ola del
+          // isotipo OQUA.
+          DecoratedBox(
+            decoration: const BoxDecoration(gradient: OquaColors.primaryGradient),
+            child: AnimatedBuilder(
+              animation: _olasController,
+              builder: (context, _) => CustomPaint(
+                painter: OquaWavePainter(
+                  phase: _olasController.value * 6.28318,
                 ),
-              ],
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: Image.asset(
-                    'assets/images/logo_oqua.jpg',
-                    height: 110,
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: oquaPrimary,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: const Text(
-                        'OQUA',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 2,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                const Text(
-                  'OQUA CLUB',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF0F172A),
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  _modoActual == 'login'
-                      ? 'Gestión integral de socios y canchas'
-                      : _modoActual == 'registro'
-                      ? 'Crea una cuenta para operar en el club'
-                      : 'Recupera el acceso a tu cuenta',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.grey, fontSize: 13),
-                ),
-                const SizedBox(height: 30),
-
-                TextField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: InputDecoration(
-                    labelText: 'Correo electrónico',
-                    prefixIcon: const Icon(
-                      Icons.email_outlined,
-                      color: oquaPrimary,
-                    ),
-                    filled: true,
-                    fillColor: const Color(0xFFF8FAFC),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(
-                        color: oquaPrimary,
-                        width: 2,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                if (_modoActual != 'recuperar') ...[
-                  TextField(
-                    controller: _passwordController,
-                    obscureText: true,
-                    decoration: InputDecoration(
-                      labelText: 'Contraseña',
-                      prefixIcon: const Icon(
-                        Icons.lock_outline,
-                        color: oquaPrimary,
-                      ),
-                      filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(
-                          color: oquaPrimary,
-                          width: 2,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-
-                if (_modoActual == 'login')
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () =>
-                          setState(() => _modoActual = 'recuperar'),
-                      child: const Text(
-                        '¿Olvidaste tu contraseña?',
-                        style: TextStyle(
-                          color: oquaPrimary,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                const SizedBox(height: 16),
-
-                _cargando
-                    ? const CircularProgressIndicator(color: oquaPrimary)
-                    : ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: oquaPrimary,
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size(double.infinity, 52),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          elevation: 0,
-                        ),
-                        onPressed: _procesarFormulario,
-                        child: Text(
-                          _modoActual == 'login'
-                              ? 'Iniciar Sesión'
-                              : _modoActual == 'registro'
-                              ? 'Registrarse'
-                              : 'Enviar Correo de Recuperación',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ),
-
-                if (_modoActual == 'login') ...[
-                  const SizedBox(height: 20),
-                  const Row(
-                    children: [
-                      Expanded(child: Divider(color: Color(0xFFE2E8F0))),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 10),
-                        child: Text(
-                          'O',
-                          style: TextStyle(color: Colors.grey, fontSize: 12),
-                        ),
-                      ),
-                      Expanded(child: Divider(color: Color(0xFFE2E8F0))),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF0F172A),
-                      minimumSize: const Size(double.infinity, 52),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: const BorderSide(color: Color(0xFFCBD5E1)),
-                      ),
-                      elevation: 0,
-                    ),
-                    icon: Image.network(
-                      'https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg',
-                      height: 20,
-                      width: 20,
-                      errorBuilder: (_, __, ___) => const Icon(
-                        Icons.g_mobiledata_rounded,
-                        color: Colors.red,
-                        size: 24,
-                      ),
-                    ),
-                    label: const Text(
-                      'Entrar con Google',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    onPressed: () async {
-                      setState(() => _cargando = true);
-                      final resultado = await AuthService()
-                          .iniciarSesionConGoogle();
-                      if (resultado != null && resultado.user != null) {
-                        await _procesarPostLogin(resultado.user!, oquaPrimary);
-                      } else {
-                        setState(() => _cargando = false);
-                      }
-                    },
-                  ),
-                ],
-
-                const SizedBox(height: 24),
-
-                TextButton(
-                  onPressed: () {
-                    setState(() {
-                      _modoActual = _modoActual == 'login'
-                          ? 'registro'
-                          : 'login';
-                    });
-                  },
-                  child: Text(
-                    _modoActual == 'login'
-                        ? '¿No tienes cuenta? Regístrate acá'
-                        : '¿Ya tienes una cuenta? Inicia sesión',
-                    style: const TextStyle(
-                      color: oquaPrimary,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-              ],
+                size: Size.infinite,
+              ),
             ),
           ),
+          Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24.0),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                // 🚨 Antes esto usaba flutter_animate (.animate().fadeIn()...)
+                // para la entrada sutil de la tarjeta: en el build de PRODUCCIÓN
+                // web (dart2js) esa animación se quedaba trabada en opacidad
+                // baja para siempre (funcionaba bien en debug/DDC, pero no en
+                // release) — toda la pantalla de login quedaba prácticamente
+                // invisible. TweenAnimationBuilder es la misma idea pero con
+                // una Animation nativa de Flutter, sin esa dependencia.
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0.0, end: 1.0),
+                  duration: const Duration(milliseconds: 420),
+                  curve: Curves.easeOut,
+                  builder: (context, t, child) => Opacity(
+                    opacity: t,
+                    child: Transform.translate(
+                      offset: Offset(0, (1 - t) * 12),
+                      child: child,
+                    ),
+                  ),
+                  child: OquaCard(
+                      padding: const EdgeInsets.all(40),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: Image.asset(
+                              'assets/logo.jpg',
+                              height: 110,
+                              fit: BoxFit.contain,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  Container(
+                                    padding: const EdgeInsets.all(16),
+                                    decoration: BoxDecoration(
+                                      gradient: OquaColors.primaryGradient,
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    child: const Text(
+                                      'OQUA',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 32,
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: 2,
+                                      ),
+                                    ),
+                                  ),
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          Text(
+                            'OQUA CLUB',
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(letterSpacing: 1.2, fontSize: 22),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            _modoActual == 'login'
+                                ? 'Gestión integral de socios y canchas'
+                                : _modoActual == 'registro'
+                                ? 'Crea una cuenta para operar en el club'
+                                : 'Recupera el acceso a tu cuenta',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: OquaColors.textSecondary,
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(height: 30),
+
+                          TextField(
+                            controller: _emailController,
+                            keyboardType: TextInputType.emailAddress,
+                            decoration: const InputDecoration(
+                              labelText: 'Correo electrónico',
+                              prefixIcon: Icon(
+                                Icons.email_outlined,
+                                color: oquaPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+
+                          if (_modoActual != 'recuperar') ...[
+                            TextField(
+                              controller: _passwordController,
+                              obscureText: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Contraseña',
+                                prefixIcon: Icon(
+                                  Icons.lock_outline,
+                                  color: oquaPrimary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+
+                          if (_modoActual == 'login')
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: () =>
+                                    setState(() => _modoActual = 'recuperar'),
+                                child: const Text(
+                                  '¿Olvidaste tu contraseña?',
+                                  style: TextStyle(
+                                    color: oquaPrimary,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                          const SizedBox(height: 16),
+
+                          OquaButton(
+                            label: _modoActual == 'login'
+                                ? 'Iniciar Sesión'
+                                : _modoActual == 'registro'
+                                ? 'Registrarse'
+                                : 'Enviar Correo de Recuperación',
+                            loading: _cargando,
+                            onPressed: _procesarFormulario,
+                          ),
+
+                          if (_modoActual == 'login') ...[
+                            const SizedBox(height: 20),
+                            const Row(
+                              children: [
+                                Expanded(
+                                  child: Divider(color: Color(0xFFE2E8F0)),
+                                ),
+                                Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                  child: Text(
+                                    'O',
+                                    style: TextStyle(
+                                      color: Colors.grey,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Divider(color: Color(0xFFE2E8F0)),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 20),
+
+                            _BotonGoogleConHover(
+                              onPressed: () async {
+                                setState(() => _cargando = true);
+                                final resultado = await AuthService()
+                                    .iniciarSesionConGoogle();
+                                if (resultado != null &&
+                                    resultado.user != null) {
+                                  await _procesarPostLogin(
+                                    resultado.user!,
+                                    oquaPrimary,
+                                  );
+                                } else {
+                                  setState(() => _cargando = false);
+                                }
+                              },
+                            ),
+                          ],
+
+                          const SizedBox(height: 24),
+
+                          TextButton(
+                            onPressed: () {
+                              setState(() {
+                                _modoActual = _modoActual == 'login'
+                                    ? 'registro'
+                                    : 'login';
+                              });
+                            },
+                            child: Text(
+                              _modoActual == 'login'
+                                  ? '¿No tienes cuenta? Regístrate acá'
+                                  : '¿Ya tienes una cuenta? Inicia sesión',
+                              style: const TextStyle(
+                                color: oquaPrimary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Botón "Entrar con Google": blanco, con el mismo realce al pasar el mouse
+/// que OquaButton pero manteniendo el logo de Google a la izquierda (no
+/// encaja en la variante de gradiente/outline de OquaButton).
+class _BotonGoogleConHover extends StatefulWidget {
+  final VoidCallback onPressed;
+  const _BotonGoogleConHover({required this.onPressed});
+
+  @override
+  State<_BotonGoogleConHover> createState() => _BotonGoogleConHoverState();
+}
+
+class _BotonGoogleConHoverState extends State<_BotonGoogleConHover> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        transform: Matrix4.translationValues(0, _hover ? -2 : 0, 0),
+        child: ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.white,
+            foregroundColor: OquaColors.textPrimary,
+            minimumSize: const Size(double.infinity, 52),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                color: _hover
+                    ? OquaColors.aqua
+                    : const Color(0xFFCBD5E1),
+              ),
+            ),
+            elevation: _hover ? 4 : 0,
+          ),
+          icon: Image.network(
+            'https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg',
+            height: 20,
+            width: 20,
+            errorBuilder: (_, __, ___) => const Icon(
+              Icons.g_mobiledata_rounded,
+              color: Colors.red,
+              size: 24,
+            ),
+          ),
+          label: const Text(
+            'Entrar con Google',
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+          onPressed: widget.onPressed,
         ),
       ),
     );

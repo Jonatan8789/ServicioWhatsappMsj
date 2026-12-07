@@ -18,6 +18,8 @@ import '../natatorio/socio_reserva_andarivel_page.dart';
 import '../gimnasio/socio_clases_gimnasio_page.dart';
 import '../gimnasio/mi_rutina_page.dart';
 import '../../shared/mercado_pago_dialog.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class SocioDashboardPage extends StatefulWidget {
   final String socioId;
@@ -297,7 +299,7 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
           children: [
             const Icon(
               Icons.emoji_events_rounded,
-              color: Colors.amber,
+              color: OquaColors.warning,
               size: 28,
             ),
             const SizedBox(width: 8),
@@ -324,7 +326,7 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
                 Text(
                   'Categoría: ${torneo['categoria'] ?? 'Única'} | Rama: ${torneo['rama'] ?? 'Libre'}',
                   style: const TextStyle(
-                    color: Colors.grey,
+                    color: OquaColors.textSecondary,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -371,13 +373,10 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Cancelar'),
           ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0A3B43),
-              foregroundColor: Colors.white,
-            ),
-            icon: const Icon(Icons.check_circle_outline, size: 18),
-            label: const Text('Confirmar Inscripción'),
+          OquaButton(
+            label: 'Confirmar Inscripción',
+            icon: Icons.check_circle_outline,
+            expand: false,
             onPressed: () async {
               if (parejaNombreCtrl.text.trim().isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -409,7 +408,7 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text('✅ ¡Inscripción registrada con éxito!'),
-                    backgroundColor: Colors.teal,
+                    backgroundColor: OquaColors.success,
                   ),
                 );
               }
@@ -432,7 +431,7 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: saldo < 0 ? Colors.red.shade900 : const Color(0xFF0A3B43),
+              color: saldo < 0 ? OquaColors.danger : OquaColors.petrol,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Row(
@@ -470,22 +469,14 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
           ),
           if (saldo < 0) ...[
             const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.indigo,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                ),
-                icon: const Icon(Icons.qr_code_2_rounded),
-                label: const Text('Pagar deuda con Mercado Pago'),
-                onPressed: () => mostrarDialogoCobroMercadoPago(
-                  context,
-                  concepto: 'Pago de cuota social',
-                  cloudFunction: 'crearCobroMercadoPagoSocio',
-                  parametrosExtra: const {'tipo': 'cuota'},
-                ),
+            OquaButton(
+              label: 'Pagar deuda con Mercado Pago',
+              icon: Icons.qr_code_2_rounded,
+              onPressed: () => mostrarDialogoCobroMercadoPago(
+                context,
+                concepto: 'Pago de cuota social',
+                cloudFunction: 'crearCobroMercadoPagoSocio',
+                parametrosExtra: const {'tipo': 'cuota'},
               ),
             ),
           ],
@@ -497,7 +488,7 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: Color(0xFF0F172A),
+              color: OquaColors.textPrimary,
             ),
           ),
           const SizedBox(height: 12),
@@ -515,7 +506,7 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
               if (docs.isEmpty) {
                 return const Text(
                   'No tenés reservas registradas.',
-                  style: TextStyle(color: Colors.grey),
+                  style: TextStyle(color: OquaColors.textSecondary),
                 );
               }
 
@@ -545,24 +536,16 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
                           trailing: estado == 'Confirmada'
                               ? const Icon(
                                   Icons.check_circle,
-                                  color: Colors.green,
+                                  color: OquaColors.success,
                                 )
-                              : ElevatedButton.icon(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF0A3B43),
-                                    foregroundColor: Colors.white,
-                                  ),
-                                  icon: Icon(
-                                    comprobanteUrl != null
-                                        ? Icons.find_in_page
-                                        : Icons.upload_file,
-                                    size: 16,
-                                  ),
-                                  label: Text(
-                                    comprobanteUrl != null
-                                        ? 'Reemplazar'
-                                        : 'Adjuntar Pago',
-                                  ),
+                              : OquaButton(
+                                  label: comprobanteUrl != null
+                                      ? 'Reemplazar'
+                                      : 'Adjuntar Pago',
+                                  icon: comprobanteUrl != null
+                                      ? Icons.find_in_page
+                                      : Icons.upload_file,
+                                  expand: false,
                                   onPressed: () =>
                                       _subirComprobanteTransferencia(resId),
                                 ),
@@ -579,7 +562,7 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
                               child: Text(
                                 '✅ Pagado con Mercado Pago',
                                 style: TextStyle(
-                                  color: Colors.green,
+                                  color: OquaColors.success,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -593,26 +576,18 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
                               right: 12,
                               bottom: 10,
                             ),
-                            child: SizedBox(
-                              width: double.infinity,
-                              child: OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.indigo,
-                                ),
-                                icon: const Icon(
-                                  Icons.qr_code_2_rounded,
-                                  size: 16,
-                                ),
-                                label: const Text('Pagar con Mercado Pago'),
-                                onPressed: () => mostrarDialogoCobroMercadoPago(
-                                  context,
-                                  concepto: 'Alquiler de cancha',
-                                  cloudFunction: 'crearCobroMercadoPagoSocio',
-                                  parametrosExtra: {
-                                    'tipo': 'reserva_cancha',
-                                    'reservaId': resId,
-                                  },
-                                ),
+                            child: OquaButton(
+                              label: 'Pagar con Mercado Pago',
+                              icon: Icons.qr_code_2_rounded,
+                              outlined: true,
+                              onPressed: () => mostrarDialogoCobroMercadoPago(
+                                context,
+                                concepto: 'Alquiler de cancha',
+                                cloudFunction: 'crearCobroMercadoPagoSocio',
+                                parametrosExtra: {
+                                  'tipo': 'reserva_cancha',
+                                  'reservaId': resId,
+                                },
                               ),
                             ),
                           ),
@@ -630,7 +605,7 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: Color(0xFF0F172A),
+              color: OquaColors.textPrimary,
             ),
           ),
           const SizedBox(height: 12),
@@ -653,7 +628,7 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
                   child: Center(
                     child: Text(
                       'No hay movimientos registrados en tu cuenta.',
-                      style: TextStyle(color: Colors.grey),
+                      style: TextStyle(color: OquaColors.textSecondary),
                     ),
                   ),
                 );
@@ -679,7 +654,7 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
                         monto < 0
                             ? Icons.remove_circle_outline
                             : Icons.add_circle_outline,
-                        color: monto < 0 ? Colors.red : Colors.green,
+                        color: monto < 0 ? OquaColors.danger : OquaColors.success,
                       ),
                       title: Text(
                         mov['detalle'] ?? mov['tipo'] ?? 'Movimiento',
@@ -696,7 +671,7 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
                         style: TextStyle(
                           fontWeight: FontWeight.w900,
                           fontSize: 15,
-                          color: monto < 0 ? Colors.red : Colors.green.shade800,
+                          color: monto < 0 ? OquaColors.danger : OquaColors.success,
                         ),
                       ),
                     ),
@@ -735,9 +710,7 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
                 children: [
                   CircleAvatar(
                     radius: 44,
-                    backgroundColor: const Color(0xFF0A3B43).withValues(
-                      alpha: 0.1,
-                    ),
+                    backgroundColor: OquaColors.aqua.withValues(alpha: 0.12),
                     backgroundImage: fotoUrl.isNotEmpty
                         ? CachedNetworkImageProvider(fotoUrl)
                         : null,
@@ -745,7 +718,7 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
                         ? const Icon(
                             Icons.person,
                             size: 40,
-                            color: Color(0xFF0A3B43),
+                            color: OquaColors.aqua,
                           )
                         : null,
                   ),
@@ -755,17 +728,18 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
+                      color: OquaColors.textPrimary,
                     ),
                   ),
                   Text(
                     'N° ${widget.socioData['numeroSocio'] ?? widget.socioId}',
-                    style: const TextStyle(color: Colors.grey),
+                    style: const TextStyle(color: OquaColors.textSecondary),
                   ),
                   const SizedBox(height: 20),
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      border: Border.all(color: OquaColors.surfaceBorder),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: dni.isNotEmpty
@@ -787,7 +761,7 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
                               child: Text(
                                 'Tu ficha no tiene DNI cargado.\nPedile a recepción que lo complete.',
                                 textAlign: TextAlign.center,
-                                style: TextStyle(color: Colors.red),
+                                style: TextStyle(color: OquaColors.danger),
                               ),
                             ),
                           ),
@@ -800,16 +774,16 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
                     ),
                     decoration: BoxDecoration(
                       color: matriculaAlDia
-                          ? Colors.green.withValues(alpha: 0.1)
-                          : Colors.red.withValues(alpha: 0.1),
+                          ? OquaColors.success.withValues(alpha: 0.1)
+                          : OquaColors.danger.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
                       matriculaAlDia ? 'Matrícula al día' : 'Matrícula pendiente',
                       style: TextStyle(
                         color: matriculaAlDia
-                            ? Colors.green.shade800
-                            : Colors.red.shade800,
+                            ? OquaColors.success
+                            : OquaColors.danger,
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
                       ),
@@ -819,7 +793,7 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
                   const Text(
                     'Presentá este código en el lector de acceso de recepción.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                    style: TextStyle(fontSize: 12, color: OquaColors.textSecondary),
                   ),
                 ],
               ),
@@ -842,7 +816,7 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
           return const Center(
             child: Text(
               'No hay torneos abiertos actualmente.',
-              style: TextStyle(color: Colors.grey),
+              style: TextStyle(color: OquaColors.textSecondary),
             ),
           );
         }
@@ -872,6 +846,7 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 18,
+                            color: OquaColors.textPrimary,
                           ),
                         ),
                         Chip(
@@ -883,7 +858,7 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
                               fontSize: 11,
                             ),
                           ),
-                          backgroundColor: const Color(0xFF0A3B43),
+                          backgroundColor: OquaColors.petrol,
                         ),
                       ],
                     ),
@@ -891,27 +866,16 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
                     Text(
                       'Categoría: ${tData['categoria']} | Rama: ${tData['rama']}',
                       style: const TextStyle(
-                        color: Colors.blueGrey,
+                        color: OquaColors.textSecondary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     const Divider(height: 24),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0A3B43),
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size.fromHeight(45),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
+                    OquaButton(
+                      label: 'Inscribirme con Pareja',
+                      icon: Icons.how_to_reg_rounded,
                       onPressed: () =>
                           _mostrarDialogoInscripcionTorneo(tId, tData),
-                      icon: const Icon(Icons.how_to_reg_rounded, size: 18),
-                      label: const Text(
-                        'Inscribirme con Pareja',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
                     ),
                   ],
                 ),
@@ -926,11 +890,9 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: Text('Hola, ${widget.socioData['nombre'] ?? 'Socio'}'),
-        backgroundColor: const Color(0xFF0A3B43),
-        foregroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.logout),
@@ -940,9 +902,9 @@ class _SocioDashboardPageState extends State<SocioDashboardPage>
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
-          indicatorColor: Colors.tealAccent,
+          indicatorColor: OquaColors.aqua,
           indicatorWeight: 3,
-          labelColor: Colors.tealAccent,
+          labelColor: Colors.white,
           unselectedLabelColor: Colors.white60,
           tabs: const [
             Tab(icon: Icon(Icons.calendar_today_rounded), text: 'Turnos'),

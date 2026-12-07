@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../shared/csv_utils.dart';
 import '../../shared/csv_download.dart';
 import '../../shared/libro_iva_digital_export.dart';
+import '../../theme/oqua_colors.dart';
 
 class LibroIvaComprasPage extends StatefulWidget {
   const LibroIvaComprasPage({super.key});
@@ -38,20 +39,17 @@ class _LibroIvaComprasPageState extends State<LibroIvaComprasPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text(
           'Libro IVA Compras & Percepciones',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
-        backgroundColor: const Color(0xFF1E293B),
-        foregroundColor: Colors.white,
-        elevation: 0,
         actions: [
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.tealAccent,
-              foregroundColor: const Color(0xFF0F172A),
+              backgroundColor: OquaColors.aqua,
+              foregroundColor: OquaColors.petrol,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
               ),
@@ -236,7 +234,7 @@ class _LibroIvaComprasPageState extends State<LibroIvaComprasPage> {
                                       child: DataTable(
                                         headingRowColor:
                                             WidgetStateProperty.all(
-                                              const Color(0xFFF1F5F9),
+                                              OquaColors.surfaceMuted,
                                             ),
                                         columns: const [
                                           DataColumn(
@@ -429,7 +427,7 @@ class _LibroIvaComprasPageState extends State<LibroIvaComprasPage> {
                                                   _currencyFormat.format(ivaT),
                                                   style: const TextStyle(
                                                     fontWeight: FontWeight.bold,
-                                                    color: Colors.blue,
+                                                    color: OquaColors.info,
                                                   ),
                                                 ),
                                               ),
@@ -442,7 +440,7 @@ class _LibroIvaComprasPageState extends State<LibroIvaComprasPage> {
                                                 Text(
                                                   _currencyFormat.format(pIIBB),
                                                   style: const TextStyle(
-                                                    color: Colors.orange,
+                                                    color: OquaColors.warning,
                                                   ),
                                                 ),
                                               ),
@@ -516,7 +514,7 @@ class _LibroIvaComprasPageState extends State<LibroIvaComprasPage> {
                 children: [
                   Text(
                     DateFormat('dd/MM/yyyy').format(fecha),
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    style: const TextStyle(fontSize: 12, color: OquaColors.textSecondary),
                   ),
                   Text(
                     _currencyFormat.format(totalComp),
@@ -531,7 +529,7 @@ class _LibroIvaComprasPageState extends State<LibroIvaComprasPage> {
               ),
               Text(
                 '${data['tipoComprobante'] ?? ''} ${data['numeroComprobante'] ?? ''} • CUIT ${data['cuitProveedor'] ?? '-'}',
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                style: const TextStyle(fontSize: 12, color: OquaColors.textSecondary),
               ),
               const SizedBox(height: 4),
               Wrap(
@@ -540,12 +538,12 @@ class _LibroIvaComprasPageState extends State<LibroIvaComprasPage> {
                 children: [
                   Text(
                     'IVA: ${_currencyFormat.format(ivaT)}',
-                    style: const TextStyle(fontSize: 12, color: Colors.blue),
+                    style: const TextStyle(fontSize: 12, color: OquaColors.info),
                   ),
                   if (pIIBB > 0)
                     Text(
                       'Perc. IIBB: ${_currencyFormat.format(pIIBB)}',
-                      style: const TextStyle(fontSize: 12, color: Colors.orange),
+                      style: const TextStyle(fontSize: 12, color: OquaColors.warning),
                     ),
                   if (pOtras > 0)
                     Text(
@@ -566,13 +564,13 @@ class _LibroIvaComprasPageState extends State<LibroIvaComprasPage> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: OquaColors.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: OquaColors.surfaceBorder),
       ),
       child: Row(
         children: [
-          const Icon(Icons.calendar_month_rounded, color: Colors.teal),
+          const Icon(Icons.calendar_month_rounded, color: OquaColors.aqua),
           const SizedBox(width: 10),
           Text(
             'Período: ${DateFormat('dd/MM/yyyy').format(_fechaInicio)} al ${DateFormat('dd/MM/yyyy').format(_fechaFin)}',
@@ -615,15 +613,15 @@ class _LibroIvaComprasPageState extends State<LibroIvaComprasPage> {
   }) {
     return Row(
       children: [
-        _tarjetaTotal('Neto Gravado', neto, Colors.teal),
+        _tarjetaTotal('Neto Gravado', neto, OquaColors.aqua),
         const SizedBox(width: 12),
-        _tarjetaTotal('Crédito Fiscal IVA', iva, Colors.blue),
+        _tarjetaTotal('Crédito Fiscal IVA', iva, OquaColors.info),
         const SizedBox(width: 12),
-        _tarjetaTotal('Percepciones (IIBB/Nac)', percepciones, Colors.orange),
+        _tarjetaTotal('Percepciones (IIBB/Nac)', percepciones, OquaColors.warning),
         const SizedBox(width: 12),
-        _tarjetaTotal('Exento / No Gravado', exento, Colors.grey),
+        _tarjetaTotal('Exento / No Gravado', exento, OquaColors.textSecondary),
         const SizedBox(width: 12),
-        _tarjetaTotal('TOTAL COMPRAS', total, Colors.teal, esDestacado: true),
+        _tarjetaTotal('TOTAL COMPRAS', total, OquaColors.aqua, esDestacado: true),
       ],
     );
   }
@@ -631,17 +629,17 @@ class _LibroIvaComprasPageState extends State<LibroIvaComprasPage> {
   Widget _tarjetaTotal(
     String titulo,
     double monto,
-    MaterialColor color, {
+    Color color, {
     bool esDestacado = false,
   }) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: esDestacado ? color.shade700 : Colors.white,
+          color: esDestacado ? color : OquaColors.surface,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: esDestacado ? color.shade900 : const Color(0xFFE2E8F0),
+            color: esDestacado ? OquaColors.petrol : OquaColors.surfaceBorder,
           ),
         ),
         child: Column(
@@ -652,7 +650,7 @@ class _LibroIvaComprasPageState extends State<LibroIvaComprasPage> {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
-                color: esDestacado ? Colors.white70 : Colors.blueGrey,
+                color: esDestacado ? Colors.white70 : OquaColors.textSecondary,
               ),
             ),
             const SizedBox(height: 6),
@@ -663,7 +661,7 @@ class _LibroIvaComprasPageState extends State<LibroIvaComprasPage> {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w900,
-                  color: esDestacado ? Colors.white : color.shade800,
+                  color: esDestacado ? Colors.white : color,
                 ),
               ),
             ),

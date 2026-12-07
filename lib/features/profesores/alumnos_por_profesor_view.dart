@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'profesor_model.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class AlumnosPorProfesorView extends StatefulWidget {
   final ProfesorModel profesor;
@@ -70,13 +72,8 @@ class _AlumnosPorProfesorViewState extends State<AlumnosPorProfesorView> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return OquaCard(
       padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -93,32 +90,26 @@ class _AlumnosPorProfesorViewState extends State<AlumnosPorProfesorView> {
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF0F172A),
+                        color: OquaColors.textPrimary,
                       ),
                     ),
                     Text(
                       'Especialidades: ${widget.profesor.especialidades.join(", ")}',
-                      style: const TextStyle(color: Colors.grey, fontSize: 13),
+                      style: const TextStyle(color: OquaColors.textSecondary, fontSize: 13),
                     ),
                   ],
                 ),
               ),
               IconButton(
                 tooltip: 'Actualizar lista de socios',
-                icon: const Icon(Icons.refresh_rounded),
+                icon: const Icon(Icons.refresh_rounded, color: OquaColors.petrol),
                 onPressed: _cargarSocios,
               ),
               const SizedBox(width: 8),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1E293B),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('Asignar Manual'),
+              OquaButton(
+                label: 'Asignar Manual',
+                icon: Icons.add,
+                expand: false,
                 onPressed: () => _mostrarDialogoAsignacionManual(context),
               ),
             ],
@@ -224,7 +215,7 @@ class _AlumnosPorProfesorViewState extends State<AlumnosPorProfesorView> {
                       return const Center(
                         child: Text(
                           'No hay alumnos para los filtros seleccionados.',
-                          style: TextStyle(color: Colors.grey),
+                          style: TextStyle(color: OquaColors.textSecondary),
                         ),
                       );
                     }
@@ -232,7 +223,7 @@ class _AlumnosPorProfesorViewState extends State<AlumnosPorProfesorView> {
                     return ListView.separated(
                       itemCount: alumnosFiltrados.length,
                       separatorBuilder: (_, _) =>
-                          const Divider(color: Color(0xFFF1F5F9)),
+                          Divider(color: OquaColors.surfaceBorder),
                       itemBuilder: (context, index) {
                         final doc = alumnosFiltrados[index];
                         final data = doc.data() as Map<String, dynamic>;
@@ -242,27 +233,31 @@ class _AlumnosPorProfesorViewState extends State<AlumnosPorProfesorView> {
                           contentPadding: EdgeInsets.zero,
                           leading: CircleAvatar(
                             backgroundColor: esManual
-                                ? Colors.purple.withValues(alpha: 0.1)
-                                : Colors.blue.withValues(alpha: 0.1),
+                                ? OquaColors.warning.withValues(alpha: 0.12)
+                                : OquaColors.aqua.withValues(alpha: 0.12),
                             child: Icon(
                               Icons.school,
-                              color: esManual ? Colors.purple : Colors.blue,
+                              color: esManual ? OquaColors.warning : OquaColors.aqua,
                             ),
                           ),
                           title: Text(
                             data['nombre'] ?? 'Socio sin nombre',
-                            style: const TextStyle(fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: OquaColors.textPrimary,
+                            ),
                           ),
                           subtitle: Text(
                             esManual
                                 ? 'Asignación Manual'
                                 : 'Actividad: ${data['deporte'] ?? 'N/A'} • Días: ${(data['dias'] as List?)?.join(', ') ?? 'Sin día'}',
+                            style: const TextStyle(color: OquaColors.textSecondary),
                           ),
                           trailing: esManual
                               ? IconButton(
                                   icon: const Icon(
                                     Icons.delete_outline,
-                                    color: Colors.redAccent,
+                                    color: OquaColors.danger,
                                   ),
                                   onPressed: () {
                                     final docManual = manualSnapshot.data!.docs
@@ -286,11 +281,11 @@ class _AlumnosPorProfesorViewState extends State<AlumnosPorProfesorView> {
                                     'Auto',
                                     style: TextStyle(
                                       fontSize: 11,
-                                      color: Colors.blue,
+                                      color: OquaColors.aqua,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
-                                  backgroundColor: Color(0xFFEFF6FF),
+                                  backgroundColor: OquaColors.mint,
                                   side: BorderSide.none,
                                 ),
                         );
@@ -310,7 +305,7 @@ class _AlumnosPorProfesorViewState extends State<AlumnosPorProfesorView> {
     showDialog(
       context: context,
       builder: (context) {
-        return AlertDialog(
+        return OquaDialog(
           title: const Text('Asignar Alumno Manualmente'),
           content: SizedBox(
             width: 400,
@@ -333,7 +328,7 @@ class _AlumnosPorProfesorViewState extends State<AlumnosPorProfesorView> {
                       subtitle: Text('DNI: ${socioData['dni'] ?? ''}'),
                       trailing: const Icon(
                         Icons.add_circle_outline,
-                        color: Colors.green,
+                        color: OquaColors.success,
                       ),
                       onTap: () async {
                         await _firestore.collection('inscripciones').add({

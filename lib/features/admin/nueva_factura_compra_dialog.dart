@@ -5,6 +5,8 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:intl/intl.dart';
 import '../../shared/fila_responsiva.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 // Modelo auxiliar para el desglose dinámico de percepciones de IIBB
 class ItemPercepcionIIBB {
@@ -86,10 +88,11 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return OquaDialog(
+      maxWidth: 850,
       title: const Row(
         children: [
-          Icon(Icons.receipt_long_rounded, color: Colors.teal),
+          Icon(Icons.receipt_long_rounded, color: OquaColors.aqua),
           SizedBox(width: 10),
           Text(
             'Carga Desagregada de Factura de Compra',
@@ -182,7 +185,7 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
                     icon: const Icon(
                       Icons.event_available_rounded,
                       size: 18,
-                      color: Colors.orange,
+                      color: OquaColors.warning,
                     ),
                     label: Text(
                       'Vencimiento: ${DateFormat('dd/MM/yyyy').format(_fechaVencimiento)}',
@@ -311,7 +314,7 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
                           IconButton(
                             icon: const Icon(
                               Icons.remove_circle,
-                              color: Colors.red,
+                              color: OquaColors.danger,
                             ),
                             onPressed: () => setState(
                               () => _listaPercepcionesIIBB.removeAt(index),
@@ -332,12 +335,12 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
                   },
                   icon: const Icon(
                     Icons.add_circle_outline,
-                    color: Colors.teal,
+                    color: OquaColors.aqua,
                   ),
                   label: const Text(
                     '+ Agregar Otra Jurisdicción IIBB',
                     style: TextStyle(
-                      color: Colors.teal,
+                      color: OquaColors.aqua,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -396,13 +399,13 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 12,
-                            color: Colors.teal,
+                            color: OquaColors.aqua,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close, size: 18, color: Colors.red),
+                        icon: const Icon(Icons.close, size: 18, color: OquaColors.danger),
                         tooltip: 'Quitar adjunto',
                         onPressed: () => setState(() {
                           _comprobanteBytes = null;
@@ -412,7 +415,7 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
                     ] else
                       const Text(
                         'Opcional, pero recomendado para auditoría.',
-                        style: TextStyle(fontSize: 12, color: Colors.grey),
+                        style: TextStyle(fontSize: 12, color: OquaColors.textSecondary),
                       ),
                   ],
                 ),
@@ -422,9 +425,9 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFCBD5E1)),
+                    color: OquaColors.surfaceMuted,
+                    borderRadius: BorderRadius.circular(OquaRadius.md),
+                    border: Border.all(color: OquaColors.surfaceBorder),
                   ),
                   child: Column(
                     children: [
@@ -442,14 +445,14 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
                             'IVA Crédito: \$${_totalIVA.toStringAsFixed(2)}',
                             style: const TextStyle(
                               fontWeight: FontWeight.w600,
-                              color: Colors.blue,
+                              color: OquaColors.info,
                             ),
                           ),
                           Text(
                             'Percep. IIBB Total: \$${_totalIIBB.toStringAsFixed(2)}',
                             style: const TextStyle(
                               fontWeight: FontWeight.w600,
-                              color: Colors.orange,
+                              color: OquaColors.warning,
                             ),
                           ),
                         ],
@@ -470,7 +473,7 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
                             style: const TextStyle(
                               fontWeight: FontWeight.w900,
                               fontSize: 22,
-                              color: Colors.teal,
+                              color: OquaColors.aqua,
                             ),
                           ),
                         ],
@@ -488,26 +491,11 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
           onPressed: _guardando ? null : () => Navigator.pop(context),
           child: const Text('Cancelar'),
         ),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.teal,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          ),
+        OquaButton(
+          label: 'Guardar e Imputar Cta. Cte.',
+          expand: false,
+          loading: _guardando,
           onPressed: _guardando ? null : _guardarFacturaCompra,
-          child: _guardando
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : const Text(
-                  'Guardar e Imputar Cta. Cte.',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
         ),
       ],
     );
@@ -579,7 +567,7 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
         if (docs.isEmpty) {
           return const Text(
             'No hay proveedores registrados. Utilice el botón "Padrón Proveedores (ABM)" para dar de alta uno.',
-            style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+            style: TextStyle(color: OquaColors.danger, fontWeight: FontWeight.bold),
           );
         }
 
@@ -627,9 +615,9 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.teal.shade50,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.teal.shade200),
+        color: OquaColors.mint,
+        borderRadius: BorderRadius.circular(OquaRadius.sm),
+        border: Border.all(color: OquaColors.aqua.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -639,7 +627,7 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.bold,
-              color: Colors.teal,
+              color: OquaColors.aqua,
             ),
           ),
           Text(
@@ -647,7 +635,7 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.bold,
-              color: Colors.teal,
+              color: OquaColors.aqua,
             ),
           ),
           Text(
@@ -655,7 +643,7 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.bold,
-              color: Colors.teal,
+              color: OquaColors.aqua,
             ),
           ),
         ],
@@ -673,7 +661,7 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
             titulo,
             style: const TextStyle(
               fontWeight: FontWeight.bold,
-              color: Colors.teal,
+              color: OquaColors.aqua,
             ),
           ),
           const Divider(),

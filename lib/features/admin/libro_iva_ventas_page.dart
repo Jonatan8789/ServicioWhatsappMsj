@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../shared/csv_utils.dart';
 import '../../shared/csv_download.dart';
 import '../../shared/libro_iva_digital_export.dart';
+import '../../theme/oqua_colors.dart';
 
 class _VentaFiscal {
   final DateTime fecha;
@@ -74,20 +75,17 @@ class _LibroIvaVentasPageState extends State<LibroIvaVentasPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text(
           'Libro IVA Ventas (Comprobantes con CAE)',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
-        backgroundColor: const Color(0xFF1E293B),
-        foregroundColor: Colors.white,
-        elevation: 0,
         actions: [
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.tealAccent,
-              foregroundColor: const Color(0xFF0F172A),
+              backgroundColor: OquaColors.aqua,
+              foregroundColor: OquaColors.petrol,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
               ),
@@ -307,7 +305,7 @@ class _LibroIvaVentasPageState extends State<LibroIvaVentasPage> {
                                               child: DataTable(
                                             headingRowColor:
                                                 WidgetStateProperty.all(
-                                                  const Color(0xFFF1F5F9),
+                                                  OquaColors.surfaceMuted,
                                                 ),
                                             columns: const [
                                               DataColumn(
@@ -443,7 +441,7 @@ class _LibroIvaVentasPageState extends State<LibroIvaVentasPage> {
                     DateFormat('dd/MM/yyyy HH:mm').format(v.fecha),
                     style: const TextStyle(
                       fontSize: 12,
-                      color: Colors.grey,
+                      color: OquaColors.textSecondary,
                     ),
                   ),
                   Text(
@@ -478,13 +476,13 @@ class _LibroIvaVentasPageState extends State<LibroIvaVentasPage> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: OquaColors.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: OquaColors.surfaceBorder),
       ),
       child: Row(
         children: [
-          const Icon(Icons.calendar_month_rounded, color: Colors.indigo),
+          const Icon(Icons.calendar_month_rounded, color: OquaColors.aqua),
           const SizedBox(width: 10),
           Text(
             'Período Ventas: ${DateFormat('dd/MM/yyyy').format(_fechaInicio)} al ${DateFormat('dd/MM/yyyy').format(_fechaFin)}',
@@ -520,9 +518,9 @@ class _LibroIvaVentasPageState extends State<LibroIvaVentasPage> {
   Widget _buildTarjetasResumen({required double total, required int cantidad}) {
     return Row(
       children: [
-        _tarjetaTotal('Comprobantes Emitidos', cantidad.toDouble(), Colors.blueGrey, esMoneda: false),
+        _tarjetaTotal('Comprobantes Emitidos', cantidad.toDouble(), OquaColors.textSecondary, esMoneda: false),
         const SizedBox(width: 12),
-        _tarjetaTotal('TOTAL FACTURADO (CAE)', total, Colors.teal, esDestacado: true),
+        _tarjetaTotal('TOTAL FACTURADO (CAE)', total, OquaColors.aqua, esDestacado: true),
       ],
     );
   }
@@ -530,7 +528,7 @@ class _LibroIvaVentasPageState extends State<LibroIvaVentasPage> {
   Widget _tarjetaTotal(
     String titulo,
     double valor,
-    MaterialColor color, {
+    Color color, {
     bool esDestacado = false,
     bool esMoneda = true,
   }) {
@@ -538,10 +536,10 @@ class _LibroIvaVentasPageState extends State<LibroIvaVentasPage> {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: esDestacado ? color.shade700 : Colors.white,
+          color: esDestacado ? color : OquaColors.surface,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: esDestacado ? color.shade900 : const Color(0xFFE2E8F0),
+            color: esDestacado ? OquaColors.petrol : OquaColors.surfaceBorder,
           ),
         ),
         child: Column(
@@ -552,7 +550,7 @@ class _LibroIvaVentasPageState extends State<LibroIvaVentasPage> {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
-                color: esDestacado ? Colors.white70 : Colors.blueGrey,
+                color: esDestacado ? Colors.white70 : OquaColors.textSecondary,
               ),
             ),
             const SizedBox(height: 6),
@@ -563,7 +561,7 @@ class _LibroIvaVentasPageState extends State<LibroIvaVentasPage> {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w900,
-                  color: esDestacado ? Colors.white : color.shade800,
+                  color: esDestacado ? Colors.white : color,
                 ),
               ),
             ),

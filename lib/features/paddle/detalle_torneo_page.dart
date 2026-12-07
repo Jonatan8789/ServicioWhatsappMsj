@@ -6,8 +6,10 @@ import 'torneo_categorias.dart';
 import 'partido_torneo_model.dart';
 import 'bracket_generator_service.dart';
 import 'torneo_firestore_service.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
-const _kPrimary = Color(0xFF0A3B43);
+const _kPrimary = OquaColors.petrol;
 
 class DetalleTorneoPage extends StatefulWidget {
   final String torneoId;
@@ -84,7 +86,7 @@ class _DetalleTorneoPageState extends State<DetalleTorneoPage>
 
     final confirmar = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => OquaDialog(
         title: const Text('¿Sortear el torneo?'),
         content: Text(
           esFaseDeGrupos
@@ -147,7 +149,7 @@ class _DetalleTorneoPageState extends State<DetalleTorneoPage>
   Future<void> _generarLlaveDesdeGrupos() async {
     final confirmar = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => OquaDialog(
         title: const Text('¿Armar la llave eliminatoria?'),
         content: const Text(
           'Se van a clasificar los 2 primeros de cada zona a la llave de '
@@ -234,7 +236,7 @@ class _DetalleTorneoPageState extends State<DetalleTorneoPage>
             bottom: TabBar(
               controller: _tabController,
               tabs: tabs,
-              indicatorColor: Colors.cyanAccent,
+              indicatorColor: OquaColors.aqua,
               labelColor: Colors.white,
               unselectedLabelColor: Colors.white70,
             ),
@@ -298,7 +300,7 @@ class _DetalleTorneoPageState extends State<DetalleTorneoPage>
     if (widget.esAdmin && esFaseDeGrupos && faseActual == 'grupos') {
       return FloatingActionButton.extended(
         onPressed: _generarLlaveDesdeGrupos,
-        backgroundColor: Colors.deepPurple,
+        backgroundColor: OquaColors.deepTeal,
         icon: const Icon(Icons.account_tree, color: Colors.white),
         label: const Text(
           'Armar Llave',
@@ -321,17 +323,17 @@ class _DetalleTorneoPageState extends State<DetalleTorneoPage>
       'finalizado': 'Finalizado',
     };
     final Map<String, Color> colorFase = {
-      'inscripcion': Colors.blue,
-      'grupos': Colors.orange,
-      'llave': Colors.deepPurple,
-      'finalizado': Colors.green,
+      'inscripcion': OquaColors.aqua,
+      'grupos': OquaColors.warning,
+      'llave': OquaColors.deepTeal,
+      'finalizado': OquaColors.success,
     };
-    final color = colorFase[faseActual] ?? Colors.grey;
+    final color = colorFase[faseActual] ?? OquaColors.textSecondary;
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-      color: Colors.white,
+      color: OquaColors.surface,
       child: Row(
         children: [
           Expanded(
@@ -341,14 +343,14 @@ class _DetalleTorneoPageState extends State<DetalleTorneoPage>
                 Text(
                   '${torneoData['categoria'] ?? 'General'} · ${torneoData['rama'] ?? ''} · $formato',
                   style: const TextStyle(
-                    color: Colors.grey,
+                    color: OquaColors.textSecondary,
                     fontWeight: FontWeight.w600,
                     fontSize: 12.5,
                   ),
                 ),
                 Text(
                   'Precio: \$${torneoData['precioInscripcion'] ?? 0} por pareja · Cupo: ${torneoData['maxParejas'] ?? '-'}',
-                  style: const TextStyle(color: Colors.grey, fontSize: 12),
+                  style: const TextStyle(color: OquaColors.textSecondary, fontSize: 12),
                 ),
               ],
             ),
@@ -422,15 +424,15 @@ class _DetalleTorneoPageState extends State<DetalleTorneoPage>
                     p['estadoPago'] == 'pagado' ? 'PAGADO' : 'PENDIENTE',
                     style: TextStyle(
                       color: p['estadoPago'] == 'pagado'
-                          ? Colors.green.shade900
-                          : Colors.orange.shade900,
+                          ? OquaColors.success
+                          : OquaColors.warning,
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   backgroundColor: p['estadoPago'] == 'pagado'
-                      ? Colors.green.shade50
-                      : Colors.orange.shade50,
+                      ? OquaColors.successSoft
+                      : OquaColors.warningSoft,
                 ),
               ),
             );
@@ -529,9 +531,9 @@ class _DetalleTorneoPageState extends State<DetalleTorneoPage>
         3: FlexColumnWidth(1),
       },
       children: [
-        const TableRow(
+        TableRow(
           decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+            border: Border(bottom: BorderSide(color: OquaColors.surfaceBorder)),
           ),
           children: [
             Padding(
@@ -555,7 +557,7 @@ class _DetalleTorneoPageState extends State<DetalleTorneoPage>
         for (int i = 0; i < posiciones.length; i++)
           TableRow(
             decoration: BoxDecoration(
-              color: i < 2 ? Colors.green.withValues(alpha: 0.06) : null,
+              color: i < 2 ? OquaColors.success.withValues(alpha: 0.06) : null,
             ),
             children: [
               Padding(
@@ -606,9 +608,9 @@ class _DetalleTorneoPageState extends State<DetalleTorneoPage>
         margin: const EdgeInsets.symmetric(vertical: 3),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: jugado ? Colors.grey.shade50 : Colors.white,
+          color: jugado ? OquaColors.surfaceMuted : OquaColors.surface,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(color: OquaColors.surfaceBorder),
         ),
         child: Row(
           children: [
@@ -628,11 +630,11 @@ class _DetalleTorneoPageState extends State<DetalleTorneoPage>
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  color: p.ganador == 'A' ? Colors.blue.shade800 : Colors.red.shade800,
+                  color: p.ganador == 'A' ? OquaColors.aqua : OquaColors.danger,
                 ),
               )
             else if (widget.esAdmin)
-              const Icon(Icons.edit_note_rounded, size: 18, color: Colors.grey),
+              const Icon(Icons.edit_note_rounded, size: 18, color: OquaColors.textSecondary),
           ],
         ),
       ),
@@ -732,7 +734,7 @@ class _DetalleTorneoPageState extends State<DetalleTorneoPage>
         width: 220,
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         color: esGanador && jugado
-            ? Colors.green.withValues(alpha: 0.08)
+            ? OquaColors.success.withValues(alpha: 0.08)
             : null,
         child: Row(
           children: [
@@ -743,8 +745,8 @@ class _DetalleTorneoPageState extends State<DetalleTorneoPage>
                   fontSize: 12.5,
                   fontWeight: esGanador ? FontWeight.bold : FontWeight.normal,
                   color: nombre == 'A definir' || nombre == 'BYE'
-                      ? Colors.grey
-                      : Colors.black87,
+                      ? OquaColors.textSecondary
+                      : OquaColors.textPrimary,
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -755,7 +757,7 @@ class _DetalleTorneoPageState extends State<DetalleTorneoPage>
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 12.5,
-                  color: esGanador ? Colors.green.shade800 : Colors.grey,
+                  color: esGanador ? OquaColors.success : OquaColors.textSecondary,
                 ),
               ),
           ],
@@ -767,12 +769,12 @@ class _DetalleTorneoPageState extends State<DetalleTorneoPage>
       onTap: puedeCargar ? () => _mostrarDialogoResultado(p) : null,
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: OquaColors.surface,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: puedeCargar
                 ? _kPrimary.withValues(alpha: 0.4)
-                : const Color(0xFFE2E8F0),
+                : OquaColors.surfaceBorder,
           ),
           boxShadow: [
             BoxShadow(
@@ -793,7 +795,7 @@ class _DetalleTorneoPageState extends State<DetalleTorneoPage>
                 padding: EdgeInsets.symmetric(vertical: 4),
                 child: Text(
                   'Cargar resultado',
-                  style: TextStyle(fontSize: 10, color: Colors.grey),
+                  style: TextStyle(fontSize: 10, color: OquaColors.textSecondary),
                 ),
               ),
           ],
@@ -813,7 +815,7 @@ class _DetalleTorneoPageState extends State<DetalleTorneoPage>
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => OquaDialog(
         title: Text('${partido.parejaANombre} vs ${partido.parejaBNombre}'),
         content: SizedBox(
           width: 320,
@@ -822,7 +824,7 @@ class _DetalleTorneoPageState extends State<DetalleTorneoPage>
             children: [
               const Text(
                 'Cargá los games de cada set (dejá vacío un 3er set si no se jugó).',
-                style: TextStyle(fontSize: 12, color: Colors.grey),
+                style: TextStyle(fontSize: 12, color: OquaColors.textSecondary),
               ),
               const SizedBox(height: 12),
               for (int s = 0; s < 3; s++)
@@ -870,10 +872,10 @@ class _DetalleTorneoPageState extends State<DetalleTorneoPage>
                         _snack('Error: $e', esError: true);
                       }
                     },
-                    icon: const Icon(Icons.undo, size: 16, color: Colors.red),
+                    icon: const Icon(Icons.undo, size: 16, color: OquaColors.danger),
                     label: const Text(
                       'Deshacer resultado cargado',
-                      style: TextStyle(color: Colors.red, fontSize: 12),
+                      style: TextStyle(color: OquaColors.danger, fontSize: 12),
                     ),
                   ),
                 ),

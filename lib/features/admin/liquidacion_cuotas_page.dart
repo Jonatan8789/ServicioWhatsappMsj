@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../services/liquidacion_cuotas_service.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class LiquidacionCuotasPage extends StatefulWidget {
   const LiquidacionCuotasPage({super.key});
@@ -38,7 +40,7 @@ class _LiquidacionCuotasPageState extends State<LiquidacionCuotasPage> {
 
     final bool? confirmar = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => OquaDialog(
         title: const Text('Confirmar Facturación Masiva'),
         content: Text(
           '¿Deseás generar las cuotas mensuales de $mesNombre $_anioSeleccionado para todos los socios activos?\n\n'
@@ -51,7 +53,7 @@ class _LiquidacionCuotasPageState extends State<LiquidacionCuotasPage> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0F172A),
+              backgroundColor: OquaColors.petrol,
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text(
@@ -90,22 +92,17 @@ class _LiquidacionCuotasPageState extends State<LiquidacionCuotasPage> {
             style: TextStyle(
               fontSize: 32,
               fontWeight: FontWeight.bold,
-              color: Color(0xFF0F172A),
+              color: OquaColors.textPrimary,
             ),
           ),
           const Text(
             'Generá el débito mensual de cuotas sociales para todos los socios activos.',
-            style: TextStyle(color: Colors.grey),
+            style: TextStyle(color: OquaColors.textSecondary),
           ),
           const SizedBox(height: 32),
 
-          Container(
+          OquaCard(
             padding: const EdgeInsets.all(32),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -114,7 +111,7 @@ class _LiquidacionCuotasPageState extends State<LiquidacionCuotasPage> {
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: Colors.indigo,
+                    color: OquaColors.petrol,
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -166,7 +163,7 @@ class _LiquidacionCuotasPageState extends State<LiquidacionCuotasPage> {
                   width: double.infinity,
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0F172A),
+                      backgroundColor: OquaColors.petrol,
                     ),
                     onPressed: _procesando ? null : _ejecutarLiquidacion,
                     icon: _procesando
@@ -197,13 +194,13 @@ class _LiquidacionCuotasPageState extends State<LiquidacionCuotasPage> {
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
                 color: _ultimoResultado!['exito'] == true
-                    ? const Color(0xFFF0FDF4)
-                    : Colors.red.shade50,
+                    ? OquaColors.successSoft
+                    : OquaColors.dangerSoft,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: _ultimoResultado!['exito'] == true
-                      ? Colors.green.shade300
-                      : Colors.red.shade300,
+                      ? OquaColors.success.withValues(alpha: 0.4)
+                      : OquaColors.danger.withValues(alpha: 0.4),
                 ),
               ),
               child: Column(
@@ -217,8 +214,8 @@ class _LiquidacionCuotasPageState extends State<LiquidacionCuotasPage> {
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                       color: _ultimoResultado!['exito'] == true
-                          ? Colors.green.shade900
-                          : Colors.red.shade900,
+                          ? OquaColors.success
+                          : OquaColors.danger,
                     ),
                   ),
                   const Divider(height: 24),

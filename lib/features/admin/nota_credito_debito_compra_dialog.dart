@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 /// Registro de Nota de Crédito / Débito sobre una factura de compra —
 /// antes el botón "Generar NC / ND" en proveedores_compras_page.dart no
@@ -116,10 +118,10 @@ class _NotaCreditoDebitoCompraDialogState
         (widget.factura['montoTotal'] as num?)?.toDouble() ??
         0.0;
 
-    return AlertDialog(
+    return OquaDialog(
       title: Row(
         children: [
-          const Icon(Icons.assignment_return_rounded, color: Colors.orange),
+          const Icon(Icons.assignment_return_rounded, color: OquaColors.warning),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -144,7 +146,7 @@ class _NotaCreditoDebitoCompraDialogState
               ),
               Text(
                 'Saldo pendiente actual: \$${saldoActual.toStringAsFixed(2)}',
-                style: const TextStyle(color: Colors.blueGrey),
+                style: const TextStyle(color: OquaColors.textSecondary),
               ),
               const SizedBox(height: 16),
               SegmentedButton<String>(
@@ -168,7 +170,7 @@ class _NotaCreditoDebitoCompraDialogState
                 _tipo == 'NC'
                     ? 'Reduce el saldo que el club le debe a este proveedor.'
                     : 'Aumenta el saldo que el club le debe a este proveedor.',
-                style: const TextStyle(fontSize: 12, color: Colors.grey),
+                style: const TextStyle(fontSize: 12, color: OquaColors.textSecondary),
               ),
               const SizedBox(height: 16),
               TextFormField(
@@ -207,22 +209,12 @@ class _NotaCreditoDebitoCompraDialogState
           onPressed: _procesando ? null : () => Navigator.pop(context),
           child: const Text('Cancelar'),
         ),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.orange.shade700,
-            foregroundColor: Colors.white,
-          ),
+        OquaButton(
+          label: 'Registrar',
+          expand: false,
+          loading: _procesando,
+          accentColor: OquaColors.warning,
           onPressed: _procesando ? null : _confirmar,
-          child: _procesando
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : const Text('Registrar'),
         ),
       ],
     );

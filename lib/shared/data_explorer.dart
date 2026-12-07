@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'csv_utils.dart';
 import 'csv_download.dart';
+import '../theme/oqua_colors.dart';
 
 /// Definición de una columna del explorador: cómo mostrarla (texto) y,
 /// opcionalmente, un valor comparable para poder ordenar por ella (si no se
@@ -151,7 +152,7 @@ class _DataExplorerState<T> extends State<DataExplorer<T>> {
         const SizedBox(height: 8),
         Text(
           '${itemsFiltrados.length} de ${widget.items.length} resultados',
-          style: const TextStyle(fontSize: 12, color: Colors.grey),
+          style: const TextStyle(fontSize: 12, color: OquaColors.textSecondary),
         ),
         const SizedBox(height: 8),
         Expanded(

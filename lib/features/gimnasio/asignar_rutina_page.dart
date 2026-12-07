@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 import 'rutina_model.dart';
 
 class AsignarRutinaPage extends StatefulWidget {
@@ -69,7 +71,7 @@ class _AsignarRutinaPageState extends State<AsignarRutinaPage> {
 
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => OquaDialog(
         title: const Text('Agregar ejercicio'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -167,11 +169,9 @@ class _AsignarRutinaPageState extends State<AsignarRutinaPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text('Asignar Rutina'),
-        backgroundColor: const Color(0xFF0F172A),
-        foregroundColor: Colors.white,
       ),
       body: Padding(
         padding: const EdgeInsets.all(16),
@@ -222,12 +222,12 @@ class _AsignarRutinaPageState extends State<AsignarRutinaPage> {
                 ),
             ] else ...[
               Card(
-                color: const Color(0xFFEFF6FF),
+                color: OquaColors.mint,
                 child: ListTile(
-                  leading: const Icon(Icons.check_circle, color: Colors.blue),
+                  leading: const Icon(Icons.check_circle, color: OquaColors.aqua),
                   title: Text(_socioElegido!['nombre'] ?? ''),
                   trailing: IconButton(
-                    icon: const Icon(Icons.close, color: Colors.red),
+                    icon: const Icon(Icons.close, color: OquaColors.danger),
                     onPressed: () => setState(() {
                       _socioElegido = null;
                       _socioIdElegido = null;
@@ -242,7 +242,11 @@ class _AsignarRutinaPageState extends State<AsignarRutinaPage> {
                 children: [
                   const Text(
                     'Ejercicios',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: OquaColors.textPrimary,
+                    ),
                   ),
                   TextButton.icon(
                     onPressed: _agregarEjercicio,
@@ -256,7 +260,7 @@ class _AsignarRutinaPageState extends State<AsignarRutinaPage> {
                     ? const Center(
                         child: Text(
                           'Todavía no hay ejercicios cargados.',
-                          style: TextStyle(color: Colors.grey),
+                          style: TextStyle(color: OquaColors.textSecondary),
                         ),
                       )
                     : ListView.builder(
@@ -264,7 +268,10 @@ class _AsignarRutinaPageState extends State<AsignarRutinaPage> {
                         itemBuilder: (context, i) {
                           final e = _ejercicios[i];
                           return ListTile(
-                            leading: const Icon(Icons.fitness_center),
+                            leading: const Icon(
+                              Icons.fitness_center,
+                              color: OquaColors.petrol,
+                            ),
                             title: Text(e.nombre),
                             subtitle: Text(
                               '${e.series} series x ${e.repeticiones} reps · '
@@ -273,7 +280,7 @@ class _AsignarRutinaPageState extends State<AsignarRutinaPage> {
                             trailing: IconButton(
                               icon: const Icon(
                                 Icons.delete_outline,
-                                color: Colors.red,
+                                color: OquaColors.danger,
                               ),
                               onPressed: () =>
                                   setState(() => _ejercicios.removeAt(i)),
@@ -291,19 +298,10 @@ class _AsignarRutinaPageState extends State<AsignarRutinaPage> {
                 maxLines: 2,
               ),
               const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0F172A),
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: _guardando ? null : _guardarRutina,
-                  child: _guardando
-                      ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text('Guardar Rutina'),
-                ),
+              OquaButton(
+                label: 'Guardar Rutina',
+                loading: _guardando,
+                onPressed: _guardarRutina,
               ),
             ],
           ],

@@ -5,9 +5,11 @@ import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'padel_score_engine.dart';
 import 'setup_partido_dialog.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
-const _kFondoOscuro = Color(0xFF0F172A);
-const _kPrimary = Color(0xFF0A3B43);
+const _kFondoOscuro = OquaColors.petrol;
+const _kPrimary = OquaColors.petrol;
 
 /// Mando auxiliar: controlador pensado para celular o tablet de cancha,
 /// pensado para cargar puntos rápido mientras se mira el partido en vivo.
@@ -238,7 +240,7 @@ class _MarcadorMandoAuxiliarPageState
   Future<void> _confirmarYReconfigurar() async {
     final confirmar = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => OquaDialog(
         title: const Text('¿Configurar un nuevo partido?'),
         content: const Text(
           'Esto reemplaza el marcador actual de esta cancha por uno nuevo.',
@@ -279,7 +281,7 @@ class _MarcadorMandoAuxiliarPageState
               _vozActiva
                   ? (_microfonoEscuchando ? Icons.mic : Icons.mic_none)
                   : Icons.mic_off,
-              color: _vozActiva ? Colors.redAccent : Colors.white,
+              color: _vozActiva ? OquaColors.danger : Colors.white,
             ),
             onPressed: _alternarVoz,
           ),
@@ -389,15 +391,15 @@ class _MarcadorMandoAuxiliarPageState
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.green.withValues(alpha: 0.15),
+                  color: OquaColors.success.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.green),
+                  border: Border.all(color: OquaColors.success),
                 ),
                 child: Text(
                   '🏆 Partido finalizado · Ganó Equipo ${estado['ganadorPartido'] ?? '-'}',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    color: Colors.greenAccent,
+                    color: OquaColors.success,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -413,7 +415,7 @@ class _MarcadorMandoAuxiliarPageState
                       games: (estado['gamesA'] as num?)?.toInt() ?? 0,
                       sets: (estado['setsGanadosA'] as num?)?.toInt() ?? 0,
                       sirviendo: saque == 'A',
-                      color: Colors.blue,
+                      color: OquaColors.aqua,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -424,7 +426,7 @@ class _MarcadorMandoAuxiliarPageState
                       games: (estado['gamesB'] as num?)?.toInt() ?? 0,
                       sets: (estado['setsGanadosB'] as num?)?.toInt() ?? 0,
                       sirviendo: saque == 'B',
-                      color: Colors.red,
+                      color: OquaColors.danger,
                     ),
                   ),
                 ],
@@ -436,7 +438,7 @@ class _MarcadorMandoAuxiliarPageState
                 Expanded(
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blue.shade700,
+                      backgroundColor: OquaColors.aqua,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 22),
                       shape: RoundedRectangleBorder(
@@ -463,7 +465,7 @@ class _MarcadorMandoAuxiliarPageState
                 Expanded(
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.red.shade700,
+                      backgroundColor: OquaColors.danger,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 22),
                       shape: RoundedRectangleBorder(
@@ -547,7 +549,7 @@ class _MarcadorMandoAuxiliarPageState
         children: [
           Icon(
             _microfonoEscuchando ? Icons.mic : Icons.mic_none,
-            color: _microfonoEscuchando ? Colors.redAccent : Colors.white38,
+            color: _microfonoEscuchando ? OquaColors.danger : Colors.white38,
             size: 18,
           ),
           const SizedBox(width: 8),
@@ -558,7 +560,7 @@ class _MarcadorMandoAuxiliarPageState
                   : 'Escuchando… decí "punto uno", "punto dos", "deshacer" o "saque"',
               style: TextStyle(
                 color: _ultimoComandoEscuchado != null
-                    ? Colors.greenAccent
+                    ? OquaColors.success
                     : Colors.white54,
                 fontSize: 12,
                 fontWeight: _ultimoComandoEscuchado != null
@@ -598,7 +600,7 @@ class _MarcadorMandoAuxiliarPageState
               if (sirviendo) ...[
                 const Icon(
                   Icons.sports_tennis,
-                  color: Colors.amber,
+                  color: OquaColors.warning,
                   size: 16,
                 ),
                 const SizedBox(width: 4),

@@ -14,8 +14,8 @@ void main() {
 
   ReservaCanchaModel reserva({
     required String id,
-    required int horaInicio,
-    int duracionHoras = 1,
+    required double horaInicio,
+    double duracionHoras = 1,
     String cancha = 'Cancha 1 Cristal',
     List<ItemProShopVenta> itemsProShop = const [],
   }) {
@@ -321,6 +321,104 @@ void main() {
 
         expect(modelo.senaAbonada, 2000.0);
         expect(modelo.detalleSena, 'Señado con MODO');
+      },
+    );
+  });
+
+  group('reservarCanchaAtomica – media hora (1, 1.5 o 2 horas)', () {
+    test(
+      'una reserva de hora completa sigue escribiendo el id clásico sin sufijo',
+      () async {
+        await reservarCanchaAtomica(
+          firestore: firestore,
+          reserva: reserva(id: 'hora_completa', horaInicio: 18),
+        );
+
+        final slot = await firestore
+            .collection('reservas_canchas_slots')
+            .doc('2026-11-16_Cancha1Cristal_18hs')
+            .get();
+        expect(slot.exists, isTrue);
+      },
+    );
+
+    test(
+      'una reserva de 1.5h deja libre la media hora sobrante para otra reserva',
+      () async {
+        // 18:00 a 19:30.
+        await reservarCanchaAtomica(
+          firestore: firestore,
+          reserva: reserva(id: 'uno_y_medio', horaInicio: 18, duracionHoras: 1.5),
+        );
+
+        // 19:30 a 20:30 no debería chocar.
+        await reservarCanchaAtomica(
+          firestore: firestore,
+          reserva: reserva(id: 'despues', horaInicio: 19.5, duracionHoras: 1),
+        );
+
+        final snap = await firestore.collection('reservas_canchas').get();
+        expect(snap.docs.length, 2);
+      },
+    );
+
+    test(
+      'rechaza una reserva de media hora que pisa la primera mitad ya tomada',
+      () async {
+        // 18:00 a 19:30 (ocupa 18hs completo + 19hs_A).
+        await reservarCanchaAtomica(
+          firestore: firestore,
+          reserva: reserva(id: 'uno_y_medio', horaInicio: 18, duracionHoras: 1.5),
+        );
+
+        // 19:00 a 19:30 pisa la mitad "A" de la hora 19, ya tomada arriba.
+        expect(
+          () => reservarCanchaAtomica(
+            firestore: firestore,
+            reserva: reserva(id: 'choca', horaInicio: 19, duracionHoras: 0.5),
+          ),
+          throwsA(isA<HorarioOcupadoException>()),
+        );
+      },
+    );
+
+    test(
+      'una reserva de media hora nunca puede pisar una reserva vieja de hora completa',
+      () async {
+        // Simula una reserva "vieja" (anterior a la media hora), creada
+        // directo con el formato clásico de hora completa.
+        await firestore
+            .collection('reservas_canchas_slots')
+            .doc('2026-11-16_Cancha1Cristal_20hs')
+            .set({'reservaId': 'vieja', 'cancha': 'Cancha 1 Cristal'});
+
+        // Intentar tomar sólo la segunda mitad (20:30-21:00) debe chocar
+        // igual, aunque esa reserva nueva nunca escribió un id "20hs_B".
+        expect(
+          () => reservarCanchaAtomica(
+            firestore: firestore,
+            reserva: reserva(id: 'nueva', horaInicio: 20.5, duracionHoras: 0.5),
+          ),
+          throwsA(isA<HorarioOcupadoException>()),
+        );
+      },
+    );
+
+    test(
+      'cancelar una reserva de 1.5h libera exactamente lo que ocupaba',
+      () async {
+        final r = reserva(id: 'cancelable_1_5', horaInicio: 18, duracionHoras: 1.5);
+        await reservarCanchaAtomica(firestore: firestore, reserva: r);
+        await cancelarReservaCanchaAtomica(firestore: firestore, reserva: r);
+
+        // Debe poder volver a tomarse la hora completa (18 y 19) sin chocar.
+        await reservarCanchaAtomica(
+          firestore: firestore,
+          reserva: reserva(id: 'doble_despues', horaInicio: 18, duracionHoras: 2),
+        );
+
+        final snap = await firestore.collection('reservas_canchas').get();
+        expect(snap.docs.length, 1);
       },
     );
   });

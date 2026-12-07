@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class TesoreriaPage extends StatefulWidget {
   final String rolUsuario;
@@ -70,7 +72,7 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
                 (totalFiscalizado + totalPendiente) - totalEgresosOP;
 
             return Card(
-              color: const Color(0xFF0F172A),
+              color: OquaColors.petrol,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
               ),
@@ -83,7 +85,7 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
                       children: [
                         Icon(
                           Icons.account_balance_rounded,
-                          color: Colors.cyanAccent,
+                          color: OquaColors.aqua,
                         ),
                         SizedBox(width: 10),
                         Text(
@@ -103,22 +105,22 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
                         _buildMetricTile(
                           '🟢 Ventas ARCA (CAE)',
                           '\$${totalFiscalizado.toStringAsFixed(2)}',
-                          Colors.greenAccent,
+                          OquaColors.success,
                         ),
                         _buildMetricTile(
                           '🔴 Ventas Sin CAE',
                           '\$${totalPendiente.toStringAsFixed(2)}',
-                          Colors.orangeAccent,
+                          OquaColors.warning,
                         ),
                         _buildMetricTile(
                           '💸 Egresos OP/Proveedores',
                           '\$${totalEgresosOP.toStringAsFixed(2)}',
-                          Colors.redAccent,
+                          OquaColors.danger,
                         ),
                         _buildMetricTile(
                           '💰 Balance Neto Caja',
                           '\$${balanceCajaNeto.toStringAsFixed(2)}',
-                          Colors.cyanAccent,
+                          OquaColors.aqua,
                         ),
                       ],
                     ),
@@ -136,7 +138,7 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(color: Colors.grey, fontSize: 12)),
+        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
         const SizedBox(height: 6),
         Text(
           valor,
@@ -156,15 +158,15 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
       return Container(
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: Colors.orange.shade50,
+          color: OquaColors.warningSoft,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.orange.shade200),
+          border: Border.all(color: OquaColors.warning.withValues(alpha: 0.3)),
         ),
         child: Row(
           children: [
             const Icon(
               Icons.info_outline_rounded,
-              color: Colors.orange,
+              color: OquaColors.warning,
               size: 28,
             ),
             const SizedBox(width: 12),
@@ -172,7 +174,7 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
               '$_terminalSeleccionadaNombre se encuentra actualmente CERRADA.\nNo hay una sesión activa con movimientos en tiempo real.',
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
-                color: Colors.black87,
+                color: OquaColors.textPrimary,
               ),
             ),
           ],
@@ -292,7 +294,7 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
                   child: _cardMonto(
                     'MP Verificado (Webhook OK)',
                     '\$${totalVerificado.toStringAsFixed(2)} ARS',
-                    Colors.blue,
+                    OquaColors.aqua,
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -300,7 +302,7 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
                   child: _cardMonto(
                     'MP Sin Confirmar Todavía',
                     '\$${totalPendiente.toStringAsFixed(2)} ARS',
-                    pendientes.isEmpty ? Colors.grey : Colors.red,
+                    pendientes.isEmpty ? OquaColors.textSecondary : OquaColors.danger,
                   ),
                 ),
               ],
@@ -311,20 +313,20 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.red.shade50,
+                  color: OquaColors.dangerSoft,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.red.shade200),
+                  border: Border.all(color: OquaColors.danger.withValues(alpha: 0.3)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.warning_amber_rounded, color: Colors.red.shade800, size: 18),
+                        Icon(Icons.warning_amber_rounded, color: OquaColors.danger, size: 18),
                         const SizedBox(width: 6),
                         Text(
                           '${pendientes.length} venta(s) marcada(s) como Mercado Pago sin confirmación del webhook — no cerrar el turno sin revisarlas.',
-                          style: TextStyle(fontSize: 12.5, color: Colors.red.shade900, fontWeight: FontWeight.bold),
+                          style: TextStyle(fontSize: 12.5, color: OquaColors.danger, fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
@@ -363,7 +365,7 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
         if (docs.isEmpty) {
           return const Text(
             'Sin movimientos extraordinarios asentados en este turno.',
-            style: TextStyle(color: Colors.grey, fontSize: 13),
+            style: TextStyle(color: OquaColors.textSecondary, fontSize: 13),
           );
         }
 
@@ -381,7 +383,7 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
               child: ListTile(
                 leading: Icon(
                   esEgreso ? Icons.arrow_downward : Icons.arrow_upward,
-                  color: esEgreso ? Colors.red : Colors.green,
+                  color: esEgreso ? OquaColors.danger : OquaColors.success,
                 ),
                 title: Text(
                   '${m['tipo']} - \$${(m['monto'] as num).toStringAsFixed(2)} ARS',
@@ -422,7 +424,7 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
         if (cerradas.isEmpty)
           const Text(
             'No hay registros de cierres en el sistema.',
-            style: TextStyle(color: Colors.grey),
+            style: TextStyle(color: OquaColors.textSecondary),
           ),
         // 💸 Antes cada fila de este historial abría su PROPIO listener en
         // vivo contra 'ventas_buffet' (uno por caja cerrada) sólo para saber
@@ -451,16 +453,16 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
 
               return Container(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: OquaColors.surface,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  border: Border.all(color: OquaColors.surfaceBorder),
                 ),
                 child: ListView.separated(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: cerradas.length,
                   separatorBuilder: (_, __) =>
-                      const Divider(height: 1, color: Color(0xFFF1F5F9)),
+                      const Divider(height: 1, color: OquaColors.surfaceMuted),
                   itemBuilder: (context, idx) {
                     final data = cerradas[idx].data() as Map<String, dynamic>;
                     final inicio = (data['fechaApertura'] as Timestamp).toDate();
@@ -472,7 +474,7 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
                     return ListTile(
                       leading: const Icon(
                         Icons.history_toggle_off_rounded,
-                        color: Colors.blueGrey,
+                        color: OquaColors.textSecondary,
                       ),
                       title: Text(
                         'Caja: [${data['nombreCajaTerminal'] ?? "General"}] • Turno: ${data['usuario']}',
@@ -489,7 +491,7 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
                           if (pendientes > 0)
                             Tooltip(
                               message: '$pendientes venta(s) MP de este turno sin confirmar por el webhook',
-                              child: Icon(Icons.warning_amber_rounded, color: Colors.red.shade700, size: 18),
+                              child: Icon(Icons.warning_amber_rounded, color: OquaColors.danger, size: 18),
                             ),
                         ],
                       ),
@@ -501,13 +503,13 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
                             '\$${((data['totalFinalGeneral'] as num?)?.toDouble() ?? 0.0).toStringAsFixed(0)} ARS',
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
-                              color: Colors.teal,
+                              color: OquaColors.aqua,
                               fontSize: 16,
                             ),
                           ),
                           const Text(
                             'Total Consolidado',
-                            style: TextStyle(fontSize: 10, color: Colors.grey),
+                            style: TextStyle(fontSize: 10, color: OquaColors.textSecondary),
                           ),
                         ],
                       ),
@@ -525,9 +527,9 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: OquaColors.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.blue.shade100, width: 1.5),
+        border: Border.all(color: OquaColors.aqua.withValues(alpha: 0.25), width: 1.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -537,7 +539,7 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: Colors.blue,
+              color: OquaColors.aqua,
             ),
           ),
           const SizedBox(height: 12),
@@ -553,25 +555,21 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
                 ),
               ),
               const SizedBox(width: 16),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue.shade800,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(180, 54),
-                ),
-                onPressed: () async {
-                  final nom = _nombreNuevaTerminalCtrl.text.trim();
-                  if (nom.isEmpty) return;
-                  await _firestore.collection('terminales_caja').add({
-                    'nombre': nom,
-                    'activa': true,
-                    'fechaCreacion': DateTime.now(),
-                  });
-                  _nombreNuevaTerminalCtrl.clear();
-                },
-                child: const Text(
-                  'Guardar Terminal',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+              SizedBox(
+                width: 180,
+                height: 54,
+                child: OquaButton(
+                  label: 'Guardar Terminal',
+                  onPressed: () async {
+                    final nom = _nombreNuevaTerminalCtrl.text.trim();
+                    if (nom.isEmpty) return;
+                    await _firestore.collection('terminales_caja').add({
+                      'nombre': nom,
+                      'activa': true,
+                      'fechaCreacion': DateTime.now(),
+                    });
+                    _nombreNuevaTerminalCtrl.clear();
+                  },
                 ),
               ),
             ],
@@ -591,7 +589,7 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
               if (docs.isEmpty)
                 return const Text(
                   'No hay terminales registradas.',
-                  style: TextStyle(color: Colors.grey),
+                  style: TextStyle(color: OquaColors.textSecondary),
                 );
 
               return ListView.builder(
@@ -604,11 +602,11 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
                     dense: true,
                     leading: const Icon(
                       Icons.point_of_sale,
-                      color: Colors.blue,
+                      color: OquaColors.aqua,
                     ),
                     title: Text(data['nombre'] ?? ''),
                     trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline, color: Colors.red),
+                      icon: const Icon(Icons.delete_outline, color: OquaColors.danger),
                       onPressed: () => _firestore
                           .collection('terminales_caja')
                           .doc(docs[i].id)
@@ -628,9 +626,9 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: OquaColors.surface,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: c.withOpacity(0.2), width: 1.5),
+        border: Border.all(color: c.withValues(alpha: 0.2), width: 1.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -650,7 +648,7 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w900,
-              color: Color(0xFF0F172A),
+              color: OquaColors.textPrimary,
             ),
           ),
         ],
@@ -673,7 +671,7 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       body: StreamBuilder<QuerySnapshot>(
         stream: _firestore.collection('terminales_caja').snapshots(),
         builder: (context, snapTerminales) {
@@ -682,7 +680,7 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
             builder: (context, snapSesiones) {
               if (!snapTerminales.hasData || !snapSesiones.hasData) {
                 return const Center(
-                  child: CircularProgressIndicator(color: Colors.indigo),
+                  child: CircularProgressIndicator(color: OquaColors.aqua),
                 );
               }
 
@@ -739,28 +737,23 @@ class _TesoreriaPageState extends State<TesoreriaPage> {
                               style: TextStyle(
                                 fontSize: 32,
                                 fontWeight: FontWeight.w900,
-                                color: Color(0xFF0F172A),
+                                color: OquaColors.textPrimary,
                               ),
                             ),
-                            Text(
+                            const Text(
                               'Monitoreo en tiempo real de terminales, medios de pago y desgloses financieros.',
-                              style: TextStyle(color: Colors.grey.shade600),
+                              style: TextStyle(color: OquaColors.textSecondary),
                             ),
                           ],
                         ),
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.blue.shade700,
-                            foregroundColor: Colors.white,
-                          ),
+                        OquaButton(
+                          label: _verPanelABM
+                              ? 'Ocultar ABM'
+                              : 'Configurar Maestro Cajas',
+                          icon: Icons.settings,
+                          expand: false,
                           onPressed: () =>
                               setState(() => _verPanelABM = !_verPanelABM),
-                          icon: const Icon(Icons.settings),
-                          label: Text(
-                            _verPanelABM
-                                ? 'Ocultar ABM'
-                                : 'Configurar Maestro Cajas',
-                          ),
                         ),
                       ],
                     ),

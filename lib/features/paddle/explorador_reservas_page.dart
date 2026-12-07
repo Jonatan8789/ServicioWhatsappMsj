@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'paddle_ids.dart';
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class ExploradorReservasPage extends StatefulWidget {
   const ExploradorReservasPage({super.key});
@@ -71,7 +74,9 @@ class _ExploradorReservasPageState extends State<ExploradorReservasPage> {
           'tipo': 'Cobro Reserva Cancha (Transferencia Aprobada)',
           'monto': -precio,
           'detalle':
-              'Reserva cancha ${reservaData['cancha']} (${reservaData['horaInicio']}hs) - Comprobante Aprobado',
+              'Reserva cancha ${reservaData['cancha']} '
+              '(${formatHoraPadel(((reservaData['horaInicio'] as num?) ?? 0).toDouble())}hs) '
+              '- Comprobante Aprobado',
         },
       );
       batch.update(
@@ -101,7 +106,7 @@ class _ExploradorReservasPageState extends State<ExploradorReservasPage> {
       if (mounted) {
         showDialog(
           context: context,
-          builder: (ctx) => AlertDialog(
+          builder: (ctx) => OquaDialog(
             title: const Text('Enlace del Comprobante'),
             content: SelectableText(url),
             actions: [
@@ -130,11 +135,9 @@ class _ExploradorReservasPageState extends State<ExploradorReservasPage> {
     final DateTime finDia = inicioDia.add(const Duration(days: 1));
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text('Explorador de Reservas & Comprobantes'),
-        backgroundColor: const Color(0xFF0F172A),
-        foregroundColor: Colors.white,
       ),
       body: Padding(
         padding: const EdgeInsets.all(24.0),
@@ -145,8 +148,8 @@ class _ExploradorReservasPageState extends State<ExploradorReservasPage> {
             Card(
               elevation: 0,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: Colors.grey.shade300),
+                borderRadius: BorderRadius.circular(OquaRadius.md),
+                side: BorderSide(color: OquaColors.surfaceBorder),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
@@ -154,10 +157,6 @@ class _ExploradorReservasPageState extends State<ExploradorReservasPage> {
                   children: [
                     // Filtro de Fecha
                     ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0F172A),
-                        foregroundColor: Colors.white,
-                      ),
                       icon: const Icon(Icons.calendar_month),
                       label: Text(
                         'Fecha: ${DateFormat('dd/MM/yyyy').format(_fechaFiltro)}',
@@ -253,7 +252,7 @@ class _ExploradorReservasPageState extends State<ExploradorReservasPage> {
                     return const Center(
                       child: Text(
                         'No hay reservas que coincidan con los filtros elegidos.',
-                        style: TextStyle(color: Colors.grey),
+                        style: TextStyle(color: OquaColors.textSecondary),
                       ),
                     );
                   }
@@ -268,22 +267,22 @@ class _ExploradorReservasPageState extends State<ExploradorReservasPage> {
                           data['estadoReserva'] ?? 'Confirmada';
                       final String? comprobanteUrl = data['comprobanteUrl'];
 
-                      Color colorEstado = Colors.green;
-                      if (estado == 'Pendiente') colorEstado = Colors.orange;
+                      Color colorEstado = OquaColors.success;
+                      if (estado == 'Pendiente') colorEstado = OquaColors.warning;
                       if (estado == 'Comprobante Adjunto')
-                        colorEstado = Colors.blue;
-                      if (estado == 'Rechazada') colorEstado = Colors.red;
+                        colorEstado = OquaColors.aqua;
+                      if (estado == 'Rechazada') colorEstado = OquaColors.danger;
 
                       return Card(
                         margin: const EdgeInsets.only(bottom: 12),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: BorderSide(color: colorEstado.withOpacity(0.4)),
+                          borderRadius: BorderRadius.circular(OquaRadius.md),
+                          side: BorderSide(color: colorEstado.withValues(alpha: 0.4)),
                         ),
                         child: ListTile(
                           contentPadding: const EdgeInsets.all(16),
                           leading: CircleAvatar(
-                            backgroundColor: colorEstado.withOpacity(0.1),
+                            backgroundColor: colorEstado.withValues(alpha: 0.1),
                             child: Icon(
                               Icons.sports_tennis,
                               color: colorEstado,
@@ -298,13 +297,13 @@ class _ExploradorReservasPageState extends State<ExploradorReservasPage> {
                             children: [
                               const SizedBox(height: 4),
                               Text(
-                                'Horario: ${data['horaInicio']}:00 hs • Monto: \$${data['precio']} ARS',
+                                'Horario: ${formatHoraPadel(((data['horaInicio'] as num?) ?? 0).toDouble())} hs • Monto: \$${data['precio']} ARS',
                               ),
                               Text(
                                 'Medio de Pago: ${data['metodoPago'] ?? 'Transferencia'}',
                                 style: const TextStyle(
                                   fontSize: 12,
-                                  color: Colors.blueGrey,
+                                  color: OquaColors.textSecondary,
                                 ),
                               ),
                             ],
@@ -314,13 +313,10 @@ class _ExploradorReservasPageState extends State<ExploradorReservasPage> {
                             children: [
                               if (comprobanteUrl != null &&
                                   comprobanteUrl.isNotEmpty)
-                                ElevatedButton.icon(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.teal.shade800,
-                                    foregroundColor: Colors.white,
-                                  ),
-                                  icon: const Icon(Icons.attach_file, size: 16),
-                                  label: const Text('Ver Comprobante'),
+                                OquaButton(
+                                  label: 'Ver Comprobante',
+                                  icon: Icons.attach_file,
+                                  expand: false,
                                   onPressed: () =>
                                       _abrirComprobante(comprobanteUrl),
                                 ),

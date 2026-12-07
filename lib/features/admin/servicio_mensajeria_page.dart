@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
+import '../../theme/oqua_colors.dart';
+import '../../theme/oqua_widgets.dart';
 
 class ServicioMensajeriaPage extends StatefulWidget {
   final String rolUsuario;
@@ -137,7 +139,7 @@ class _ServicioMensajeriaPageState extends State<ServicioMensajeriaPage> {
 
     final confirmar = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => OquaDialog(
         title: const Text('¿Cerrar Sesión de WhatsApp?'),
         content: const Text(
           'El servicio desvinculará la cuenta actual y generará un nuevo código QR para enlazar otra cuenta.',
@@ -147,13 +149,11 @@ class _ServicioMensajeriaPageState extends State<ServicioMensajeriaPage> {
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Cancelar'),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
+          OquaButton(
+            label: 'Desvincular',
+            expand: false,
+            accentColor: OquaColors.danger,
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Desvincular'),
           ),
         ],
       ),
@@ -188,11 +188,11 @@ class _ServicioMensajeriaPageState extends State<ServicioMensajeriaPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: OquaColors.background,
       appBar: AppBar(
         title: const Text('Estado & Vinculación WhatsApp'),
         backgroundColor: Colors.white,
-        foregroundColor: const Color(0xFF0F172A),
+        foregroundColor: OquaColors.petrol,
         elevation: 0,
         actions: [
           if (_esAdmin)
@@ -231,19 +231,19 @@ class _ServicioMensajeriaPageState extends State<ServicioMensajeriaPage> {
                         margin: const EdgeInsets.only(bottom: 16),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: Colors.amber.shade50,
+                          color: OquaColors.warningSoft,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.amber.shade300),
+                          border: Border.all(color: OquaColors.warning),
                         ),
                         child: const Row(
                           children: [
-                            Icon(Icons.info_outline, color: Colors.amber),
+                            Icon(Icons.info_outline, color: OquaColors.warning),
                             SizedBox(width: 8),
                             Text(
                               'Modo de solo lectura. Solo usuarios Administradores pueden generar QR o desvincular.',
                               style: TextStyle(
                                 fontSize: 13,
-                                color: Colors.black87,
+                                color: OquaColors.textPrimary,
                               ),
                             ),
                           ],
@@ -265,7 +265,7 @@ class _ServicioMensajeriaPageState extends State<ServicioMensajeriaPage> {
                                   ? Icons.check_circle_rounded
                                   : Icons.error_rounded,
                               size: 48,
-                              color: _conectado ? Colors.green : Colors.orange,
+                              color: _conectado ? OquaColors.success : OquaColors.warning,
                             ),
                             const SizedBox(width: 20),
                             Expanded(
@@ -286,18 +286,18 @@ class _ServicioMensajeriaPageState extends State<ServicioMensajeriaPage> {
                                     _conectado
                                         ? 'El sistema está listo para enviar comunicados y notificaciones a los socios.'
                                         : 'Escaneá el código QR a continuación para habilitar la cuenta.',
-                                    style: const TextStyle(color: Colors.grey),
+                                    style: const TextStyle(color: OquaColors.textSecondary),
                                   ),
                                 ],
                               ),
                             ),
                             if (_conectado && _esAdmin)
-                              OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.red,
-                                ),
-                                icon: const Icon(Icons.logout_rounded),
-                                label: const Text('Desvincular Cuenta'),
+                              OquaButton(
+                                label: 'Desvincular Cuenta',
+                                icon: Icons.logout_rounded,
+                                outlined: true,
+                                expand: false,
+                                accentColor: OquaColors.danger,
                                 onPressed: _desvincularWhatsapp,
                               ),
                           ],
@@ -312,14 +312,9 @@ class _ServicioMensajeriaPageState extends State<ServicioMensajeriaPage> {
                         child: Container(
                           padding: const EdgeInsets.all(24),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: OquaColors.surface,
                             borderRadius: BorderRadius.circular(16),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.05),
-                                blurRadius: 10,
-                              ),
-                            ],
+                            boxShadow: OquaColors.cardShadow(),
                           ),
                           child: Column(
                             children: [
@@ -338,7 +333,7 @@ class _ServicioMensajeriaPageState extends State<ServicioMensajeriaPage> {
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: Colors.grey,
+                                  color: OquaColors.textSecondary,
                                   height: 1.4,
                                 ),
                               ),
@@ -366,7 +361,7 @@ class _ServicioMensajeriaPageState extends State<ServicioMensajeriaPage> {
                                       'Esperando escaneo... (Actualización automática)',
                                       style: TextStyle(
                                         fontSize: 12,
-                                        color: Colors.teal,
+                                        color: OquaColors.aqua,
                                       ),
                                     ),
                                   ],
