@@ -200,14 +200,24 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
       if (profeSnap.docs.isNotEmpty) {
         final docProfe = profeSnap.docs.first;
         final dataProfe = docProfe.data();
-        final List<dynamic> especialidades = dataProfe['especialidades'] ?? [];
+        final List<String> especialidades = List<String>.from(
+          dataProfe['especialidades'] ?? [],
+        );
+        String especialidad = especialidades.isNotEmpty
+            ? especialidades.first
+            : '';
+        // 🎯 Staff Club: con más de una actividad hay que preguntar cuál se
+        // está fichando (antes siempre se mandaba la primera sin preguntar).
+        if (especialidades.length > 1) {
+          final elegida = await _elegirActividadParaFichaje(especialidades);
+          if (elegida == null) return;
+          especialidad = elegida;
+        }
         await _ficharProfesor(
           docProfe.id,
           dataProfe['nombre'] ?? 'Profesor',
           dataProfe['dni'] ?? codigoLeido,
-          especialidad: especialidades.isNotEmpty
-              ? especialidades.first.toString()
-              : '',
+          especialidad: especialidad,
         );
         return;
       }
@@ -840,6 +850,38 @@ class _ControlAccesoPageState extends State<ControlAccesoPage> {
                 if (ctx.mounted) Navigator.pop(ctx);
               },
               child: const Text('Resetear Huellas'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // 🎯 Staff Club: selector simple cuando el profesor/staff tiene más de
+  // una actividad asignada (ej. Guardavidas + Maestranza).
+  Future<String?> _elegirActividadParaFichaje(List<String> especialidades) {
+    String seleccionada = especialidades.first;
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          title: const Text('¿Qué actividad está fichando?'),
+          content: DropdownButtonFormField<String>(
+            initialValue: seleccionada,
+            items: especialidades
+                .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                .toList(),
+            onChanged: (v) =>
+                setModalState(() => seleccionada = v ?? seleccionada),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, seleccionada),
+              child: const Text('Confirmar'),
             ),
           ],
         ),

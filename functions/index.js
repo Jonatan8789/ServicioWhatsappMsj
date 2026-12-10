@@ -1624,9 +1624,10 @@ function _idsColisionOcurrenciaCancha({ fecha, cancha, horaInicio, duracionHoras
     return grupos;
 }
 
-// Calcula el precio igual que reserva_cancha_screen.dart (tarifa base por
-// hora + recargo de luz desde la hora configurada) — sin paleta/pelotas,
-// que no tienen sentido fijos para un abono semanal.
+// Calcula el precio igual que canchas_page.dart / reserva_cancha_screen.dart:
+// un valor fijo por segmento de duración (1h / 1:30h / 2h / 3h) + recargo de
+// luz prorrateado media hora a media hora — sin paleta/pelotas, que no
+// tienen sentido fijos para un abono semanal.
 //
 // 🎾 Canchas dinámicas (canchas_padel): si la cancha tiene su propio precio
 // u horario de luz cargado, se usa ese en vez del global de
@@ -1637,7 +1638,7 @@ function _idsColisionOcurrenciaCancha({ fecha, cancha, horaInicio, duracionHoras
 async function _calcularPrecioCancha(db, { cancha, horaInicio, duracionHoras }) {
     const ajustesSnap = await db.collection('configuraciones_paddle').doc('ajustes_globales').get();
     const a = ajustesSnap.exists ? ajustesSnap.data() : {};
-    const precioBaseGlobal = a.precio_base_cancha ?? 4500;
+    const preciosPorDuracionGlobal = a.precios_por_duracion ?? {};
     const horaInicioLuzGlobal = a.hora_inicio_luz ?? 20;
     const plusLuzGlobal = a.precio_adicional_luz ?? 1500;
 
@@ -1646,13 +1647,18 @@ async function _calcularPrecioCancha(db, { cancha, horaInicio, duracionHoras }) 
         ? await db.collection('canchas_padel').doc(canchaId).get()
         : null;
     const overrides = canchaPadelSnap && canchaPadelSnap.exists ? canchaPadelSnap.data() : {};
-    const precioBase = overrides.precioBaseHoraSocio ?? precioBaseGlobal;
+    const preciosPorDuracionCancha = overrides.preciosPorDuracion ?? {};
     const horaInicioLuz = overrides.horaInicioLuz ?? horaInicioLuzGlobal;
     const plusLuz = overrides.precioAdicionalLuz ?? plusLuzGlobal;
 
-    let total = 0;
+    const clave = Number(duracionHoras).toFixed(1);
+    const precioBase =
+        preciosPorDuracionCancha[clave]?.socio ??
+        preciosPorDuracionGlobal[clave]?.socio ??
+        0;
+
+    let total = precioBase;
     for (let h = horaInicio; h < horaInicio + duracionHoras - 0.001; h += 0.5) {
-        total += precioBase / 2;
         if (h >= horaInicioLuz) total += plusLuz / 2;
     }
     return total;
@@ -1768,10 +1774,17 @@ async function _generarOcurrenciasDeUnTurno(db, turno, tipo = 'cancha') {
     const diffDias = (turno.diaSemana - (hoy.getDay() === 0 ? 7 : hoy.getDay()) + 7) % 7;
     const primeraFecha = new Date(hoy.getTime() + diffDias * 24 * 60 * 60 * 1000);
 
+    // 🕐 Período configurable (hoy sólo lo usan las clases recurrentes del
+    // profe): si el turno tiene fechaFin, no se generan ocurrencias después
+    // de esa fecha — las fechas son crecientes semana a semana, así que
+    // alcanza con cortar el loop apenas se la supera.
+    const fechaFinTurno = turno.fechaFin ? turno.fechaFin.toDate() : null;
+
     let creadas = 0;
     let conflictos = 0;
     for (let semana = 0; semana < HORIZONTE_SEMANAS_TURNO_FIJO; semana++) {
         const fecha = new Date(primeraFecha.getTime() + semana * 7 * 24 * 60 * 60 * 1000);
+        if (fechaFinTurno && fecha > fechaFinTurno) break;
         const resultado = await _crearOcurrenciaTurnoFijo(db, { turno, fecha, tipo });
         if (resultado.creada) creadas++;
         if (resultado.conflicto) conflictos++;
@@ -1987,11 +2000,21 @@ exports.generarOcurrenciasTurnosFijosCancha = onSchedule({
 // =========================================================================
 
 async function _crearTurnoRecurrenteClasePadel({
-    profesorId, profesorNombre, nombreClase, cancha, diaSemana, horaInicio, duracionHoras, cupoMaximo, precioPorAlumno, creadoPor,
+    profesorId, profesorNombre, nombreClase, cancha, diaSemana, horaInicio, duracionHoras, cupoMaximo, precioPorAlumno, periodoMeses, creadoPor,
 }) {
     const db = admin.firestore();
     if (!cancha || !diaSemana || diaSemana < 1 || diaSemana > 7 || !horaInicio || !duracionHoras || !profesorId || !cupoMaximo) {
         return { success: false, error: 'Faltan datos de la clase recurrente (profesor, cancha, día, horario, duración o cupo).' };
+    }
+
+    // 🕐 Período configurable (1/3/6 meses o indefinido): evita que el staff
+    // tenga que cancelar a mano la clase recurrente cuando el profe sólo va
+    // a dar clases por un tiempo acotado.
+    let fechaFin = null;
+    if (periodoMeses) {
+        const f = new Date();
+        f.setMonth(f.getMonth() + periodoMeses);
+        fechaFin = admin.firestore.Timestamp.fromDate(f);
     }
 
     const turnoRef = db.collection('turnos_recurrentes_clases_padel').doc();
@@ -2006,6 +2029,8 @@ async function _crearTurnoRecurrenteClasePadel({
         duracionHoras,
         cupoMaximo,
         precioPorAlumno: precioPorAlumno || 0,
+        periodoMeses: periodoMeses || null,
+        fechaFin,
         activo: true,
         creadoPor,
         creadoEl: admin.firestore.FieldValue.serverTimestamp(),
@@ -2027,10 +2052,10 @@ exports.crearTurnoRecurrenteClasePadelStaff = functions.https.onCall(async (data
     await requireStaffOperativo(context);
     try {
         const {
-            profesorId, profesorNombre, nombreClase, cancha, diaSemana, horaInicio, duracionHoras, cupoMaximo, precioPorAlumno,
+            profesorId, profesorNombre, nombreClase, cancha, diaSemana, horaInicio, duracionHoras, cupoMaximo, precioPorAlumno, periodoMeses,
         } = data;
         return await _crearTurnoRecurrenteClasePadel({
-            profesorId, profesorNombre, nombreClase, cancha, diaSemana, horaInicio, duracionHoras, cupoMaximo, precioPorAlumno,
+            profesorId, profesorNombre, nombreClase, cancha, diaSemana, horaInicio, duracionHoras, cupoMaximo, precioPorAlumno, periodoMeses,
             creadoPor: context.auth.uid,
         });
     } catch (error) {
@@ -2108,14 +2133,25 @@ exports.generarOcurrenciasTurnosFijosClasesPadel = onSchedule({
 }, async () => {
     const db = admin.firestore();
     const turnosSnap = await db.collection('turnos_recurrentes_clases_padel').where('activo', '==', true).get();
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
     let totalCreadas = 0;
     let totalConflictos = 0;
+    let totalVencidas = 0;
     for (const doc of turnosSnap.docs) {
-        const { creadas, conflictos } = await _generarOcurrenciasDeUnTurno(db, doc.data(), 'clase');
+        const turno = doc.data();
+        const { creadas, conflictos } = await _generarOcurrenciasDeUnTurno(db, turno, 'clase');
         totalCreadas += creadas;
         totalConflictos += conflictos;
+        // 🕐 Período configurable: si ya venció, se desactiva solo (mismo
+        // campo que usa la cancelación manual) para que el cron deje de
+        // considerarlo en las próximas corridas.
+        if (turno.fechaFin && turno.fechaFin.toDate() < hoy) {
+            await doc.ref.update({ activo: false });
+            totalVencidas++;
+        }
     }
-    logger.info(`generarOcurrenciasTurnosFijosClasesPadel: turnos=${turnosSnap.size}, ocurrenciasCreadas=${totalCreadas}, conflictos=${totalConflictos}`);
+    logger.info(`generarOcurrenciasTurnosFijosClasesPadel: turnos=${turnosSnap.size}, ocurrenciasCreadas=${totalCreadas}, conflictos=${totalConflictos}, vencidas=${totalVencidas}`);
 });
 
 // =========================================================================

@@ -19,12 +19,20 @@ class _ConfiguracionPageState extends State<ConfiguracionPage> {
       TextEditingController();
   final TextEditingController _finHorarioController = TextEditingController();
 
+  // Controladores exclusivos para el ABM de Actividades de Staff
+  final TextEditingController _nombreActividadController =
+      TextEditingController();
+  final TextEditingController _comisionActividadController =
+      TextEditingController();
+
   @override
   void dispose() {
     _itemController.dispose();
     _idHorarioController.dispose();
     _inicioHorarioController.dispose();
     _finHorarioController.dispose();
+    _nombreActividadController.dispose();
+    _comisionActividadController.dispose();
     super.dispose();
   }
 
@@ -209,6 +217,152 @@ class _ConfiguracionPageState extends State<ConfiguracionPage> {
     }
   }
 
+  // --- MÉTODOS PARA ACTIVIDADES DE STAFF (MAPAS, con % de comisión) ---
+  // 🎯 "Staff Club": una sola lista de actividades (deportes + roles como
+  // Guardavidas/Maestranza/Administración/Coordinación), cada una con su
+  // propio % de honorarios sobre la tarifa de esa actividad. Reemplaza al
+  // viejo uso directo de 'configuracion/deportes' como fuente de
+  // "especialidad" del profesor/staff.
+  Future<void> _agregarActividadStaff() async {
+    final nombre = _nombreActividadController.text.trim();
+    final comision = double.tryParse(_comisionActividadController.text.trim());
+    if (nombre.isEmpty || comision == null) return;
+
+    try {
+      final docRef = FirebaseFirestore.instance
+          .collection('configuracion')
+          .doc('actividades_staff');
+
+      await docRef.set({
+        'actividades': FieldValue.arrayUnion([
+          {'id': nombre, 'nombre': nombre, 'porcentajeComision': comision},
+        ]),
+      }, SetOptions(merge: true));
+
+      _nombreActividadController.clear();
+      _comisionActividadController.clear();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al guardar: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _modificarActividadStaff(
+    Map<String, dynamic> actividadVieja,
+  ) async {
+    final nombre = _nombreActividadController.text.trim();
+    final comision = double.tryParse(_comisionActividadController.text.trim());
+    if (nombre.isEmpty || comision == null) return;
+
+    try {
+      final docRef = FirebaseFirestore.instance
+          .collection('configuracion')
+          .doc('actividades_staff');
+
+      await docRef.set({
+        'actividades': FieldValue.arrayRemove([actividadVieja]),
+      }, SetOptions(merge: true));
+
+      await docRef.set({
+        'actividades': FieldValue.arrayUnion([
+          {
+            'id': actividadVieja['id'] ?? nombre,
+            'nombre': nombre,
+            'porcentajeComision': comision,
+          },
+        ]),
+      }, SetOptions(merge: true));
+
+      _nombreActividadController.clear();
+      _comisionActividadController.clear();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al modificar: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _borrarActividadStaff(Map<String, dynamic> actividad) async {
+    try {
+      final docRef = FirebaseFirestore.instance
+          .collection('configuracion')
+          .doc('actividades_staff');
+
+      await docRef.set({
+        'actividades': FieldValue.arrayRemove([actividad]),
+      }, SetOptions(merge: true));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al borrar: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  // Precarga sugerida (deportes existentes + los 4 roles nuevos) para no
+  // tener que cargar todo a mano la primera vez — es un alta real en
+  // Firestore (no sólo en la UI), pero el admin la dispara a mano y puede
+  // seguir editando cada % después.
+  Future<void> _cargarActividadesSugeridas() async {
+    try {
+      final deportesSnap = await FirebaseFirestore.instance
+          .collection('configuracion')
+          .doc('deportes')
+          .get();
+      final deportes = List<String>.from(
+        (deportesSnap.data()?['lista'] ?? []) as List,
+      );
+
+      final sugeridas = <Map<String, dynamic>>[
+        for (final d in deportes)
+          {'id': d, 'nombre': d, 'porcentajeComision': 100.0},
+        {'id': 'Guardavidas', 'nombre': 'Guardavidas', 'porcentajeComision': 50.0},
+        {'id': 'Maestranza', 'nombre': 'Maestranza', 'porcentajeComision': 100.0},
+        {
+          'id': 'Administración',
+          'nombre': 'Administración',
+          'porcentajeComision': 100.0,
+        },
+        {
+          'id': 'Coordinación',
+          'nombre': 'Coordinación',
+          'porcentajeComision': 100.0,
+        },
+      ];
+
+      await FirebaseFirestore.instance
+          .collection('configuracion')
+          .doc('actividades_staff')
+          .set({
+            'actividades': FieldValue.arrayUnion(sugeridas),
+          }, SetOptions(merge: true));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al cargar sugeridas: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
   // --- FORMULARIOS MODALES (DIALOGS) ---
   void _dialogoConstante(
     String titulo,
@@ -335,6 +489,70 @@ class _ConfiguracionPageState extends State<ConfiguracionPage> {
     _modificarBloqueHorario(b);
   }
 
+  void _dialogoActividadStaff({Map<String, dynamic>? actividadExistente}) {
+    final esEdicion = actividadExistente != null;
+
+    if (esEdicion) {
+      _nombreActividadController.text = actividadExistente['nombre'] ?? '';
+      _comisionActividadController.text =
+          (actividadExistente['porcentajeComision'] ?? '').toString();
+    } else {
+      _nombreActividadController.clear();
+      _comisionActividadController.clear();
+    }
+
+    showDialog(
+      context: context,
+      builder: (context) => OquaDialog(
+        title: Text(
+          esEdicion ? 'Modificar Actividad' : 'Nueva Actividad de Staff',
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _nombreActividadController,
+              decoration: const InputDecoration(
+                labelText: 'Nombre (Ej: Guardavidas)',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _comisionActividadController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: '% de comisión sobre la tarifa',
+                suffixText: '%',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              _nombreActividadController.clear();
+              _comisionActividadController.clear();
+              Navigator.pop(context);
+            },
+            child: const Text('Cancelar'),
+          ),
+          OquaButton(
+            label: esEdicion ? 'Actualizar' : 'Crear',
+            expand: false,
+            onPressed: () {
+              if (esEdicion) {
+                _modificarActividadStaff(actividadExistente);
+              } else {
+                _agregarActividadStaff();
+              }
+              Navigator.pop(context);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   // --- CARDS RENDERIZADORES DE TABLAS ---
   Widget _buildListCard(String titulo, String documento) {
     return StreamBuilder<DocumentSnapshot>(
@@ -432,6 +650,102 @@ class _ConfiguracionPageState extends State<ConfiguracionPage> {
     );
   }
 
+  Widget _buildActividadesStaffCard() {
+    return StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('configuracion')
+          .doc('actividades_staff')
+          .snapshots(),
+      builder: (context, snapshot) {
+        List<dynamic> actividades = [];
+        if (snapshot.hasData && snapshot.data!.exists) {
+          var data = snapshot.data!.data() as Map<String, dynamic>?;
+          if (data != null && data.containsKey('actividades')) {
+            actividades = data['actividades'] ?? [];
+          }
+        }
+        return OquaCard(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Actividades de Staff Club (% comisión)',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: OquaColors.textPrimary,
+                    ),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (actividades.isEmpty)
+                        TextButton(
+                          onPressed: _cargarActividadesSugeridas,
+                          child: const Text('Cargar sugeridas'),
+                        ),
+                      IconButton(
+                        icon: const Icon(
+                          Icons.add_circle,
+                          color: OquaColors.aqua,
+                          size: 28,
+                        ),
+                        onPressed: () => _dialogoActividadStaff(),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: OquaColors.surfaceMuted,
+                    borderRadius: BorderRadius.circular(OquaRadius.md),
+                  ),
+                  child: ListView.builder(
+                    itemCount: actividades.length,
+                    itemBuilder: (context, i) {
+                      final a = actividades[i] as Map<String, dynamic>;
+                      return ListTile(
+                        title: Text(a['nombre'] ?? ''),
+                        subtitle: Text('${a['porcentajeComision'] ?? 0}% de comisión'),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(
+                                Icons.edit_note_rounded,
+                                color: OquaColors.aqua,
+                              ),
+                              onPressed: () =>
+                                  _dialogoActividadStaff(actividadExistente: a),
+                            ),
+                            IconButton(
+                              icon: const Icon(
+                                Icons.delete_outline,
+                                color: OquaColors.danger,
+                              ),
+                              onPressed: () => _borrarActividadStaff(a),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _cardEstructuraBase(
     String titulo,
     VoidCallback accionAlta,
@@ -507,6 +821,7 @@ class _ConfiguracionPageState extends State<ConfiguracionPage> {
                 _buildListCard('Deportes / Actividades', 'deportes'),
                 _buildListCard('Frecuencias Permitidas', 'frecuencias'),
                 _buildHorariosCard(),
+                _buildActividadesStaffCard(),
               ],
             ),
           ),

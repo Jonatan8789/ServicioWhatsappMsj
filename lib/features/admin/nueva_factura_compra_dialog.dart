@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../shared/fila_responsiva.dart';
 import '../../theme/oqua_colors.dart';
 import '../../theme/oqua_widgets.dart';
+import '../inventario/movimiento_stock_service.dart';
 
 // Modelo auxiliar para el desglose dinámico de percepciones de IIBB
 class ItemPercepcionIIBB {
@@ -14,6 +15,26 @@ class ItemPercepcionIIBB {
   double monto;
 
   ItemPercepcionIIBB({required this.jurisdiccion, this.monto = 0.0});
+}
+
+// 📦 Ítem comprado: cierra el circuito factura → stock (antes la factura de
+// compra sólo imputaba cta. cte. del proveedor, sin ingresar nada a
+// Inventario). Cada fila que quede con producto + cantidad cargados se
+// registra como un movimiento 'Compra' real (ver MovimientoStockService).
+class ItemFacturaCompra {
+  String? productoId;
+  String productoNombre;
+  int cantidad;
+  double costoUnitario;
+
+  ItemFacturaCompra({
+    this.productoId,
+    this.productoNombre = '',
+    this.cantidad = 1,
+    this.costoUnitario = 0.0,
+  });
+
+  double get subtotal => cantidad * costoUnitario;
 }
 
 class NuevaFacturaCompraDialog extends StatefulWidget {
@@ -62,6 +83,29 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
   Uint8List? _comprobanteBytes;
   String? _comprobanteNombre;
   bool _guardando = false;
+
+  // 📦 Ítems comprados (ingreso a stock): se cargan junto con la factura y,
+  // al guardar, cada fila con producto + cantidad se convierte en un
+  // movimiento 'Compra' real sobre Inventario.
+  List<QueryDocumentSnapshot> _productosInventario = [];
+  final List<ItemFacturaCompra> _itemsCompra = [ItemFacturaCompra()];
+
+  @override
+  void initState() {
+    super.initState();
+    _cargarProductosInventario();
+  }
+
+  Future<void> _cargarProductosInventario() async {
+    final snap = await _firestore
+        .collection('inventario_general')
+        .orderBy('nombre')
+        .get();
+    if (mounted) setState(() => _productosInventario = snap.docs);
+  }
+
+  double get _totalItemsCompra =>
+      _itemsCompra.fold(0.0, (acc, i) => acc + i.subtotal);
 
   final List<String> _jurisdiccionesDisponibles = [
     'ARBA (Bs. As.)',
@@ -378,8 +422,111 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
                 ]),
                 const SizedBox(height: 20),
 
-                // 5️⃣ COMPROBANTE ADJUNTO
-                _seccionTitulo('5. Comprobante Adjunto (Respaldo)'),
+                // 5️⃣ ÍTEMS COMPRADOS (INGRESO A STOCK)
+                _seccionTitulo('5. Ítems Comprados (ingreso a stock, opcional)'),
+                ..._itemsCompra.asMap().entries.map((entry) {
+                  final int index = entry.key;
+                  final ItemFacturaCompra item = entry.value;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8.0),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: DropdownButtonFormField<String>(
+                            initialValue: item.productoId,
+                            decoration: const InputDecoration(
+                              labelText: 'Producto',
+                              isDense: true,
+                            ),
+                            items: _productosInventario.map((doc) {
+                              final data = doc.data() as Map<String, dynamic>;
+                              return DropdownMenuItem(
+                                value: doc.id,
+                                child: Text(
+                                  data['nombre']?.toString() ?? doc.id,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              );
+                            }).toList(),
+                            onChanged: (id) {
+                              final doc = _productosInventario.firstWhere(
+                                (d) => d.id == id,
+                              );
+                              final data = doc.data() as Map<String, dynamic>;
+                              setState(() {
+                                item.productoId = id;
+                                item.productoNombre =
+                                    data['nombre']?.toString() ?? '';
+                              });
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextFormField(
+                            initialValue: item.cantidad.toString(),
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'Cantidad',
+                              isDense: true,
+                            ),
+                            onChanged: (v) => item.cantidad =
+                                int.tryParse(v) ?? item.cantidad,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextFormField(
+                            initialValue: item.costoUnitario == 0.0
+                                ? ''
+                                : item.costoUnitario.toString(),
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: const InputDecoration(
+                              labelText: 'Costo unit.',
+                              prefixText: '\$ ',
+                              isDense: true,
+                            ),
+                            onChanged: (v) => item.costoUnitario =
+                                double.tryParse(v) ?? 0.0,
+                          ),
+                        ),
+                        if (_itemsCompra.length > 1)
+                          IconButton(
+                            icon: const Icon(
+                              Icons.remove_circle,
+                              color: OquaColors.danger,
+                            ),
+                            onPressed: () => setState(
+                              () => _itemsCompra.removeAt(index),
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                }),
+                TextButton.icon(
+                  onPressed: () =>
+                      setState(() => _itemsCompra.add(ItemFacturaCompra())),
+                  icon: const Icon(
+                    Icons.add_circle_outline,
+                    color: OquaColors.aqua,
+                  ),
+                  label: const Text(
+                    '+ Agregar Ítem',
+                    style: TextStyle(
+                      color: OquaColors.aqua,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                // 6️⃣ COMPROBANTE ADJUNTO
+                _seccionTitulo('6. Comprobante Adjunto (Respaldo)'),
                 Row(
                   children: [
                     OutlinedButton.icon(
@@ -421,7 +568,7 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
                 ),
                 const SizedBox(height: 24),
 
-                // 6️⃣ RESUMEN CONSOLIDADO DE TOTALES
+                // 7️⃣ RESUMEN CONSOLIDADO DE TOTALES
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -448,6 +595,14 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
                               color: OquaColors.info,
                             ),
                           ),
+                          if (_totalItemsCompra > 0)
+                            Text(
+                              'Ítems a stock: \$${_totalItemsCompra.toStringAsFixed(2)}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: OquaColors.success,
+                              ),
+                            ),
                           Text(
                             'Percep. IIBB Total: \$${_totalIIBB.toStringAsFixed(2)}',
                             style: const TextStyle(
@@ -720,8 +875,27 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
               )
               .toList();
 
+      // 📦 Sólo las filas con producto elegido y cantidad positiva cuentan
+      // como ítems reales — una fila vacía al final (la del "+ Agregar Ítem"
+      // sin tocar) no debe generar ni el registro en la factura ni el
+      // movimiento de stock.
+      final itemsValidos = _itemsCompra
+          .where((i) => i.productoId != null && i.cantidad > 0)
+          .toList();
+
       final dataFactura = {
         'proveedorId': _proveedorIdSeleccionado,
+        'items': itemsValidos
+            .map(
+              (i) => {
+                'productoId': i.productoId,
+                'productoNombre': i.productoNombre,
+                'cantidad': i.cantidad,
+                'costoUnitario': i.costoUnitario,
+                'subtotal': i.subtotal,
+              },
+            )
+            .toList(),
         'tipoComprobante': _tipoComprobante,
         'numeroComprobante': numeroTrim,
         'cuitProveedor': _cuitProveedor,
@@ -763,6 +937,21 @@ class _NuevaFacturaCompraDialogState extends State<NuevaFacturaCompraDialog> {
       });
 
       await batch.commit();
+
+      // 📦 Ingreso a stock: un movimiento 'Compra' por ítem, referenciando
+      // esta factura (mismo servicio que ya usa el alta manual desde
+      // Inventario — ver movimiento_stock_service.dart).
+      for (final item in itemsValidos) {
+        await MovimientoStockService.registrarCompra(
+          productoId: item.productoId!,
+          productoNombre: item.productoNombre,
+          cantidad: item.cantidad,
+          costoUnitario: item.costoUnitario,
+          proveedorId: _proveedorIdSeleccionado,
+          fecha: _fechaEmision,
+        );
+      }
+
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) {

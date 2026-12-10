@@ -36,7 +36,10 @@ class _CrearPartidoAbiertoPageState extends State<CrearPartidoAbiertoPage> {
   Map<String, dynamic>? _datosSocio;
   String? _socioDocId;
 
-  double _precioBaseSocio = 4500.0;
+  // 🎾 Tarifa del segmento "1 hora" (los partidos abiertos duran siempre 1h).
+  Map<String, Map<String, double>> _preciosPorDuracionRef = {
+    '1.0': {'socio': 4500.0},
+  };
   int _horaInicioCargaLuz = 20;
   double _plusLuzAnexo = 1500.0;
   int _horaApertura = 8;
@@ -100,8 +103,18 @@ class _CrearPartidoAbiertoPageState extends State<CrearPartidoAbiertoPage> {
           .get();
       if (docAjustes.exists && docAjustes.data() != null) {
         final d = docAjustes.data()!;
-        _precioBaseSocio =
-            (d['precio_base_cancha'] as num?)?.toDouble() ?? 4500.0;
+        final rawPrecios = d['precios_por_duracion'] as Map<String, dynamic>?;
+        if (rawPrecios != null) {
+          final nuevo = <String, Map<String, double>>{};
+          rawPrecios.forEach((segmento, valores) {
+            if (valores is Map) {
+              nuevo[segmento] = {
+                'socio': (valores['socio'] as num?)?.toDouble() ?? 0.0,
+              };
+            }
+          });
+          if (nuevo.isNotEmpty) _preciosPorDuracionRef = nuevo;
+        }
         _horaInicioCargaLuz = (d['hora_inicio_luz'] as num?)?.toInt() ?? 20;
         _plusLuzAnexo =
             (d['precio_adicional_luz'] as num?)?.toDouble() ?? 1500.0;
@@ -148,7 +161,10 @@ class _CrearPartidoAbiertoPageState extends State<CrearPartidoAbiertoPage> {
       return 0.0;
     }
     final c = _canchaPadelDe(_canchaSeleccionada!);
-    final base = c?.precioBaseHoraSocio ?? _precioBaseSocio;
+    final clave = claveSegmentoDuracion(1.0);
+    final base = c?.preciosPorDuracion[clave]?['socio'] ??
+        _preciosPorDuracionRef[clave]?['socio'] ??
+        0.0;
     final horaLuz = c?.horaInicioLuz ?? _horaInicioCargaLuz;
     final plusLuz = c?.precioAdicionalLuz ?? _plusLuzAnexo;
     return _horaInicioSeleccionada! >= horaLuz ? base + plusLuz : base;

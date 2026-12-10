@@ -7,14 +7,21 @@
 /// luz global si hace falta (ej. la cancha con muro vale distinto que las de
 /// cristal); si un campo queda en null, se usa el valor global como
 /// fallback.
+/// Clave de segmento de duración usada en `preciosPorDuracion`
+/// ('1.0', '1.5', '2.0', '3.0').
+String claveSegmentoDuracion(double duracion) => duracion.toStringAsFixed(1);
+
 class CanchaPadelModel {
   final String id;
   final String nombre;
   final String tipoSuperficie;
   final bool activa;
   final bool permiteTurnosFijos;
-  final double? precioBaseHoraSocio;
-  final double? precioBaseHoraExterno;
+  // 🎾 Tarifa por segmento de duración (reemplaza el viejo precio lineal por
+  // hora): {'1.0': {'socio': x, 'externo': y}, '1.5': {...}, '2.0': {...},
+  // '3.0': {...}}. Si una cancha no tiene cargado un segmento, se usa el
+  // valor de referencia global (ver configuraciones_paddle/ajustes_globales).
+  final Map<String, Map<String, double>> preciosPorDuracion;
   final double? precioAdicionalLuz;
   final int? horaInicioLuz;
   final int ordenVisualizacion;
@@ -25,23 +32,32 @@ class CanchaPadelModel {
     this.tipoSuperficie = 'Cristal',
     this.activa = true,
     this.permiteTurnosFijos = true,
-    this.precioBaseHoraSocio,
-    this.precioBaseHoraExterno,
+    this.preciosPorDuracion = const {},
     this.precioAdicionalLuz,
     this.horaInicioLuz,
     this.ordenVisualizacion = 0,
   });
 
   factory CanchaPadelModel.fromFirestore(String id, Map<String, dynamic> data) {
+    final Map<String, Map<String, double>> precios = {};
+    final rawPrecios = data['preciosPorDuracion'] as Map<String, dynamic>?;
+    if (rawPrecios != null) {
+      rawPrecios.forEach((segmento, valores) {
+        if (valores is Map) {
+          precios[segmento] = {
+            'socio': (valores['socio'] as num?)?.toDouble() ?? 0.0,
+            'externo': (valores['externo'] as num?)?.toDouble() ?? 0.0,
+          };
+        }
+      });
+    }
     return CanchaPadelModel(
       id: id,
       nombre: data['nombre']?.toString() ?? id,
       tipoSuperficie: data['tipoSuperficie']?.toString() ?? 'Cristal',
       activa: data['activa'] as bool? ?? true,
       permiteTurnosFijos: data['permiteTurnosFijos'] as bool? ?? true,
-      precioBaseHoraSocio: (data['precioBaseHoraSocio'] as num?)?.toDouble(),
-      precioBaseHoraExterno: (data['precioBaseHoraExterno'] as num?)
-          ?.toDouble(),
+      preciosPorDuracion: precios,
       precioAdicionalLuz: (data['precioAdicionalLuz'] as num?)?.toDouble(),
       horaInicioLuz: (data['horaInicioLuz'] as num?)?.toInt(),
       ordenVisualizacion: (data['ordenVisualizacion'] as num?)?.toInt() ?? 0,
@@ -54,8 +70,7 @@ class CanchaPadelModel {
       'tipoSuperficie': tipoSuperficie,
       'activa': activa,
       'permiteTurnosFijos': permiteTurnosFijos,
-      'precioBaseHoraSocio': precioBaseHoraSocio,
-      'precioBaseHoraExterno': precioBaseHoraExterno,
+      'preciosPorDuracion': preciosPorDuracion,
       'precioAdicionalLuz': precioAdicionalLuz,
       'horaInicioLuz': horaInicioLuz,
       'ordenVisualizacion': ordenVisualizacion,

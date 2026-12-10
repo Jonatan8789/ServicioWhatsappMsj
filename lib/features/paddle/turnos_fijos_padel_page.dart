@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:intl/intl.dart';
 import '../profesores/profesor_model.dart';
 import 'cancha_padel_repository.dart';
 import 'paddle_ids.dart';
@@ -384,6 +385,7 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
                               child: Text('1 hora y media'),
                             ),
                             DropdownMenuItem(value: 2, child: Text('2 horas')),
+                            DropdownMenuItem(value: 3, child: Text('3 horas')),
                           ],
                           onChanged: (v) => setModalState(
                             () => duracionSel = v ?? duracionSel,
@@ -574,6 +576,10 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
     int diaSel = 1;
     int horaSel = 18;
     int duracionSel = 1;
+    // 🕐 Período configurable: evita que el staff tenga que cancelar y
+    // recrear a mano la clase recurrente cuando el profe solo va a dar
+    // clases por un tiempo acotado (null = indefinido, como antes).
+    int? periodoMesesSel;
 
     await showDialog(
       context: context,
@@ -690,6 +696,22 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
                     ),
                   ],
                 ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<int?>(
+                  initialValue: periodoMesesSel,
+                  decoration: const InputDecoration(
+                    labelText: 'Período',
+                    helperText:
+                        'Después de este tiempo deja de generar nuevas clases.',
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 1, child: Text('1 mes')),
+                    DropdownMenuItem(value: 3, child: Text('3 meses')),
+                    DropdownMenuItem(value: 6, child: Text('6 meses')),
+                    DropdownMenuItem(value: null, child: Text('Indefinido')),
+                  ],
+                  onChanged: (v) => setModalState(() => periodoMesesSel = v),
+                ),
               ],
             ),
           ),
@@ -715,6 +737,7 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
                         'cupoMaximo': int.tryParse(cupoCtrl.text) ?? 4,
                         'precioPorAlumno':
                             double.tryParse(precioCtrl.text) ?? 0,
+                        'periodoMeses': periodoMesesSel,
                       });
                   if (resp.data['success'] == true) {
                     _snack('Clase recurrente creada.', Colors.green);
@@ -828,6 +851,10 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
                   final dia =
                       _nombresDias[((d['diaSemana'] as num?)?.toInt() ?? 1) -
                           1];
+                  final fechaFinTs = d['fechaFin'] as Timestamp?;
+                  final periodoTxt = fechaFinTs == null
+                      ? 'Indefinido'
+                      : 'Hasta ${DateFormat('dd/MM/yyyy').format(fechaFinTs.toDate())}';
                   return Card(
                     child: ListTile(
                       title: Text(
@@ -837,7 +864,7 @@ class _TurnosFijosPadelPageState extends State<TurnosFijosPadelPage>
                       subtitle: Text(
                         '$dia ${d['horaInicio']}:00hs · ${d['cancha']} · '
                         '${d['profesorNombre']} · cupo ${d['cupoMaximo']} · '
-                        '\$${d['precioPorAlumno']}/alumno',
+                        '\$${d['precioPorAlumno']}/alumno · $periodoTxt',
                         style: const TextStyle(color: OquaColors.textSecondary),
                       ),
                       trailing: IconButton(

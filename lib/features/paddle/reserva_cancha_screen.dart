@@ -32,7 +32,15 @@ class _ReservaCanchaScreenState extends State<ReservaCanchaScreen> {
 
   bool _cargando = false;
 
-  double _precioBaseSocio = 4500.0;
+  // 🎾 Tarifas por segmento de duración (1h / 1:30h / 2h / 3h): reemplaza el
+  // viejo precio lineal por hora. Esta pantalla es siempre de socio (reserva
+  // self-service desde la app), así que solo se usa la columna 'socio'.
+  Map<String, Map<String, double>> _preciosPorDuracionRef = {
+    '1.0': {'socio': 4500.0},
+    '1.5': {'socio': 6750.0},
+    '2.0': {'socio': 9000.0},
+    '3.0': {'socio': 13500.0},
+  };
   int _horaInicioCargaLuz = 20;
   double _plusLuzAnexo = 1500.0;
   int _horaApertura = 8;
@@ -50,12 +58,27 @@ class _ReservaCanchaScreenState extends State<ReservaCanchaScreen> {
     return null;
   }
 
-  double _precioHoraParaCancha(String cancha, double hora) {
+  double _precioSegmentoParaCancha(String cancha, double duracion) {
     final c = _canchaPadelDe(cancha);
-    final base = c?.precioBaseHoraSocio ?? _precioBaseSocio;
+    final clave = claveSegmentoDuracion(duracion);
+    final porCancha = c?.preciosPorDuracion[clave]?['socio'];
+    if (porCancha != null) return porCancha;
+    return _preciosPorDuracionRef[clave]?['socio'] ?? 0.0;
+  }
+
+  double _plusLuzTotalParaReserva(
+    String cancha,
+    double horaInicio,
+    double duracion,
+  ) {
+    final c = _canchaPadelDe(cancha);
     final horaLuz = c?.horaInicioLuz ?? _horaInicioCargaLuz;
     final plusLuz = c?.precioAdicionalLuz ?? _plusLuzAnexo;
-    return hora >= horaLuz ? base + plusLuz : base;
+    double total = 0.0;
+    for (double h = horaInicio; h < horaInicio + duracion - 0.001; h += 0.5) {
+      if (h >= horaLuz) total += plusLuz / 2;
+    }
+    return total;
   }
 
   // 🛍️ Pro-Shop real (conectado a inventario_general, tipoInventario
@@ -159,8 +182,18 @@ class _ReservaCanchaScreenState extends State<ReservaCanchaScreen> {
           .get();
       if (docAjustes.exists && docAjustes.data() != null) {
         final d = docAjustes.data()!;
-        _precioBaseSocio =
-            (d['precio_base_cancha'] as num?)?.toDouble() ?? 4500.0;
+        final rawPrecios = d['precios_por_duracion'] as Map<String, dynamic>?;
+        if (rawPrecios != null) {
+          final nuevo = <String, Map<String, double>>{};
+          rawPrecios.forEach((segmento, valores) {
+            if (valores is Map) {
+              nuevo[segmento] = {
+                'socio': (valores['socio'] as num?)?.toDouble() ?? 0.0,
+              };
+            }
+          });
+          if (nuevo.isNotEmpty) _preciosPorDuracionRef = nuevo;
+        }
         _horaInicioCargaLuz = (d['hora_inicio_luz'] as num?)?.toInt() ?? 20;
         _plusLuzAnexo =
             (d['precio_adicional_luz'] as num?)?.toDouble() ?? 1500.0;
@@ -188,15 +221,13 @@ class _ReservaCanchaScreenState extends State<ReservaCanchaScreen> {
     if (_horaInicioSeleccionada == null || _canchaSeleccionada == null) {
       return 0.0;
     }
-    double total = 0.0;
-    for (
-      double h = _horaInicioSeleccionada!;
-      h < _horaInicioSeleccionada! + _duracionHoras - 0.001;
-      h += 0.5
-    ) {
-      total += _precioHoraParaCancha(_canchaSeleccionada!, h) / 2;
-    }
-    return total + _totalProShopSeleccionado;
+    final base = _precioSegmentoParaCancha(_canchaSeleccionada!, _duracionHoras);
+    final luz = _plusLuzTotalParaReserva(
+      _canchaSeleccionada!,
+      _horaInicioSeleccionada!,
+      _duracionHoras,
+    );
+    return base + luz + _totalProShopSeleccionado;
   }
 
   Future<void> _confirmarReserva() async {
@@ -767,6 +798,7 @@ Hola *$nombreSocio*, confirmamos tu turno de pádel:
                             child: Text('1 Hora y Media'),
                           ),
                           DropdownMenuItem(value: 2, child: Text('2 Horas')),
+                          DropdownMenuItem(value: 3, child: Text('3 Horas')),
                         ],
                         onChanged: (val) =>
                             setState(() => _duracionHoras = val ?? 1),

@@ -17,7 +17,54 @@ class _NominaDiariaPageState extends State<NominaDiariaPage> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   String _filtroNombre = "";
 
+  // 🎯 Staff Club: selector simple cuando el profesor/staff tiene más de
+  // una actividad asignada (ej. Guardavidas + Maestranza).
+  Future<String?> _elegirActividadParaFichaje(List<String> especialidades) {
+    String seleccionada = especialidades.first;
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          title: const Text('¿Qué actividad está fichando?'),
+          content: DropdownButtonFormField<String>(
+            initialValue: seleccionada,
+            items: especialidades
+                .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                .toList(),
+            onChanged: (v) =>
+                setModalState(() => seleccionada = v ?? seleccionada),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, seleccionada),
+              child: const Text('Confirmar'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _registrarAsistencia(ProfesorModel profesor, String tipo) async {
+    // 🎯 Staff Club: con más de una actividad, se pregunta sólo al marcar
+    // Entrada (momento en que se declara "para qué actividad" es esta
+    // sesión) — a la Salida se reutiliza la misma, leída del propio doc de
+    // Entrada, en vez de volver a preguntar.
+    String actividadFichada = profesor.especialidades.isNotEmpty
+        ? profesor.especialidades.first
+        : '';
+    if (tipo == 'Entrada' && profesor.especialidades.length > 1) {
+      final elegida = await _elegirActividadParaFichaje(
+        profesor.especialidades,
+      );
+      if (elegida == null) return;
+      actividadFichada = elegida;
+    }
+
     final hoy = DateTime.now();
     final String fechaStr =
         "${hoy.year}-${hoy.month.toString().padLeft(2, '0')}-${hoy.day.toString().padLeft(2, '0')}";
@@ -37,10 +84,13 @@ class _NominaDiariaPageState extends State<NominaDiariaPage> {
     );
 
     try {
+      final datosExtra = tipo == 'Entrada'
+          ? {'actividadFichada': actividadFichada}
+          : <String, dynamic>{};
       await _firestore
           .collection('asistencia')
           .doc(idRegistro)
-          .set(asistencia.toFirestore());
+          .set({...asistencia.toFirestore(), ...datosExtra});
 
       // 🚨 Persiste la sesión trabajada para la liquidación de profesores
       // (pago basado en asistencia real) apenas se cierra con una Salida.
@@ -52,15 +102,16 @@ class _NominaDiariaPageState extends State<NominaDiariaPage> {
         final DateTime? horaEntrada = docEntrada.exists
             ? (docEntrada.data()?['fecha'] as Timestamp?)?.toDate()
             : null;
+        final String actividadEntrada =
+            docEntrada.data()?['actividadFichada']?.toString() ??
+            actividadFichada;
         if (horaEntrada != null) {
           await RegistroHorasProfesoresService.registrarSesionTrabajada(
             profesorId: profesor.id,
             nombreProfesor: profesor.nombre,
             horaEntrada: horaEntrada,
             horaSalida: hoy,
-            actividad: profesor.especialidades.isNotEmpty
-                ? profesor.especialidades.first
-                : '',
+            actividad: actividadEntrada,
             idRegistro: idRegistro,
           );
         }

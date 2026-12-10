@@ -84,7 +84,9 @@ void main() {
           const CanchaPadelModel(
             id: 'Cancha1Cristal',
             nombre: 'Cancha 1 Cristal',
-            precioBaseHoraSocio: 9999,
+            preciosPorDuracion: {
+              '1.0': {'socio': 9999},
+            },
           ),
         );
 
@@ -92,7 +94,7 @@ void main() {
         expect(migradas, 0);
 
         final canchas = await obtenerCanchasPadel(firestore);
-        expect(canchas.single.precioBaseHoraSocio, 9999);
+        expect(canchas.single.preciosPorDuracion['1.0']?['socio'], 9999);
       },
     );
   });

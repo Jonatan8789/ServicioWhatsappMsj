@@ -42,8 +42,15 @@ class _CanchasPageState extends State<CanchasPage> {
     };
   }
 
-  double _precioSocioRef = 4500.0;
-  double _precioExternoRef = 6000.0;
+  // 🎾 Tarifas por segmento de duración (1h / 1:30h / 2h / 3h): reemplaza el
+  // viejo precio lineal por hora. Clave = duracion.toStringAsFixed(1).
+  Map<String, Map<String, double>> _preciosPorDuracionRef = {
+    '1.0': {'socio': 4500.0, 'externo': 6000.0},
+    '1.5': {'socio': 6750.0, 'externo': 9000.0},
+    '2.0': {'socio': 9000.0, 'externo': 12000.0},
+    '3.0': {'socio': 13500.0, 'externo': 18000.0},
+  };
+
 
   // Lógica Horaria e Iluminación Nocturna
   int _horaApertura = 8;
@@ -75,12 +82,21 @@ class _CanchasPageState extends State<CanchasPage> {
       ? _canchasPadel.map((c) => c.nombre).toList()
       : const ['Cancha 1 Cristal', 'Cancha 2 Cristal', 'Cancha 3 Muro'];
 
-  double _precioBaseHoraParaCancha(String cancha) {
+  // 🎾 Precio fijo por segmento de duración (reemplaza el viejo precio
+  // lineal por hora): primero la cancha, si no tiene cargado ese segmento
+  // cae al valor de referencia global, y si tampoco está cargado ahí,
+  // 0.0 (no rompe, pero avisa visualmente que falta configurar la tarifa).
+  double _precioSegmentoParaCancha(
+    String cancha,
+    double duracion, {
+    required bool socio,
+  }) {
     final c = _canchaPadelDe(cancha);
-    final esSocio = _tipoCliente == 'Socio';
-    return esSocio
-        ? (c?.precioBaseHoraSocio ?? _precioSocioRef)
-        : (c?.precioBaseHoraExterno ?? _precioExternoRef);
+    final clave = claveSegmentoDuracion(duracion); // de cancha_padel_model.dart
+    final tipo = socio ? 'socio' : 'externo';
+    final porCancha = c?.preciosPorDuracion[clave]?[tipo];
+    if (porCancha != null) return porCancha;
+    return _preciosPorDuracionRef[clave]?[tipo] ?? 0.0;
   }
 
   int _horaInicioLuzParaCancha(String cancha) =>
@@ -89,10 +105,41 @@ class _CanchasPageState extends State<CanchasPage> {
   double _plusLuzParaCancha(String cancha) =>
       _canchaPadelDe(cancha)?.precioAdicionalLuz ?? _plusLuzAnexo;
 
+  // 📟 Precio informativo "por media hora" para la grilla: se referencia al
+  // segmento de 1 hora (equivalente al viejo "precio por hora") + el plus de
+  // luz si ese horario cae en la franja nocturna. No se usa para cobrar el
+  // total real de una reserva (eso lo hace _precioSegmentoParaCancha +
+  // _plusLuzTotalParaReserva), solo para el rótulo de cada celda.
   double _precioHoraParaCancha(String cancha, double hora) {
-    final base = _precioBaseHoraParaCancha(cancha);
+    final base = _precioSegmentoParaCancha(
+      cancha,
+      1.0,
+      socio: _tipoCliente == 'Socio',
+    );
     final horaLuz = _horaInicioLuzParaCancha(cancha);
     return hora >= horaLuz ? base + _plusLuzParaCancha(cancha) : base;
+  }
+
+  // 💡 Suma el plus de luz media hora a media hora a lo largo de toda la
+  // reserva (se mantiene igual que antes — es la parte que sí es
+  // proporcional a la hora del día, a diferencia de la tarifa base que
+  // ahora es un valor fijo por segmento).
+  double _plusLuzTotalParaReserva(
+    String cancha,
+    double horaInicio,
+    double duracion,
+  ) {
+    double total = 0.0;
+    for (
+      double h = horaInicio;
+      h < horaInicio + duracion - 0.001;
+      h += 0.5
+    ) {
+      if (h >= _horaInicioLuzParaCancha(cancha)) {
+        total += _plusLuzParaCancha(cancha) / 2;
+      }
+    }
+    return total;
   }
 
   // 🛍️ Pro-Shop real (conectado a inventario_general, tipoInventario
@@ -311,10 +358,20 @@ class _CanchasPageState extends State<CanchasPage> {
       if (docAjustes.exists && docAjustes.data() != null) {
         final data = docAjustes.data()!;
         setState(() {
-          _precioSocioRef =
-              (data['precio_base_cancha'] as num?)?.toDouble() ?? 4500.0;
-          _precioExternoRef =
-              (data['precio_base_externo'] as num?)?.toDouble() ?? 6000.0;
+          final rawPrecios =
+              data['precios_por_duracion'] as Map<String, dynamic>?;
+          if (rawPrecios != null) {
+            final nuevo = <String, Map<String, double>>{};
+            rawPrecios.forEach((segmento, valores) {
+              if (valores is Map) {
+                nuevo[segmento] = {
+                  'socio': (valores['socio'] as num?)?.toDouble() ?? 0.0,
+                  'externo': (valores['externo'] as num?)?.toDouble() ?? 0.0,
+                };
+              }
+            });
+            if (nuevo.isNotEmpty) _preciosPorDuracionRef = nuevo;
+          }
           _horaInicioCarga = (data['hora_inicio_luz'] as num?)?.toInt() ?? 20;
           _plusLuzAnexo =
               (data['precio_adicional_luz'] as num?)?.toDouble() ?? 1500.0;
@@ -333,15 +390,17 @@ class _CanchasPageState extends State<CanchasPage> {
   double get totalReservaEnTiempoReal {
     if (_horaInicioSeleccionada == null || _canchaSel == null) return 0.0;
 
-    double total = 0.0;
-    for (
-      double h = _horaInicioSeleccionada!;
-      h < _horaInicioSeleccionada! + _duracionSeleccionada - 0.001;
-      h += 0.5
-    ) {
-      total += _precioHoraParaCancha(_canchaSel!, h) / 2;
-    }
-    return total + _totalProShopSeleccionado;
+    final base = _precioSegmentoParaCancha(
+      _canchaSel!,
+      _duracionSeleccionada,
+      socio: _tipoCliente == 'Socio',
+    );
+    final luz = _plusLuzTotalParaReserva(
+      _canchaSel!,
+      _horaInicioSeleccionada!,
+      _duracionSeleccionada,
+    );
+    return base + luz + _totalProShopSeleccionado;
   }
 
   Future<void> _crearVentaPendienteParaCaja({
@@ -579,14 +638,17 @@ Hola *$nombreSocio*, confirmamos tu turno de pádel:
               .trim())
         : (_clienteElegido?['nombre']?.toString() ?? '');
 
-    double costoCanchaTotal = 0.0;
-    for (
-      double h = _horaInicioSeleccionada!;
-      h < _horaInicioSeleccionada! + _duracionSeleccionada - 0.001;
-      h += 0.5
-    ) {
-      costoCanchaTotal += _precioHoraParaCancha(_canchaSel!, h) / 2;
-    }
+    final double costoCanchaBase = _precioSegmentoParaCancha(
+      _canchaSel!,
+      _duracionSeleccionada,
+      socio: _tipoCliente == 'Socio',
+    );
+    final double costoCanchaLuz = _plusLuzTotalParaReserva(
+      _canchaSel!,
+      _horaInicioSeleccionada!,
+      _duracionSeleccionada,
+    );
+    final double costoCanchaTotal = costoCanchaBase + costoCanchaLuz;
     final double costoExtrasTotal = _totalProShopSeleccionado;
     final List<ItemProShopVenta> itemsProShop = _itemsProShopSeleccionados;
 
@@ -1410,6 +1472,7 @@ Hola *$nombreSocio*, confirmamos tu turno de pádel:
               DropdownMenuItem(value: 1, child: Text('1 Hora')),
               DropdownMenuItem(value: 1.5, child: Text('1 Hora y Media')),
               DropdownMenuItem(value: 2, child: Text('2 Horas (Turno Doble)')),
+              DropdownMenuItem(value: 3, child: Text('3 Horas')),
             ],
             onChanged: (val) =>
                 setState(() => _duracionSeleccionada = val ?? 1),
@@ -1518,15 +1581,19 @@ Hola *$nombreSocio*, confirmamos tu turno de pádel:
                       ),
                     ),
                     Text(
-                      '\$${((_canchaSel != null ? _precioBaseHoraParaCancha(_canchaSel!) : 0.0) * _duracionSeleccionada).toStringAsFixed(0)}',
+                      '\$${(_canchaSel != null ? _precioSegmentoParaCancha(_canchaSel!, _duracionSeleccionada, socio: _tipoCliente == 'Socio') : 0.0).toStringAsFixed(0)}',
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
                 if (_canchaSel != null &&
                     _horaInicioSeleccionada != null &&
-                    _horaInicioSeleccionada! >=
-                        _horaInicioLuzParaCancha(_canchaSel!)) ...[
+                    _plusLuzTotalParaReserva(
+                          _canchaSel!,
+                          _horaInicioSeleccionada!,
+                          _duracionSeleccionada,
+                        ) >
+                        0) ...[
                   const SizedBox(height: 6),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1539,7 +1606,7 @@ Hola *$nombreSocio*, confirmamos tu turno de pádel:
                         ),
                       ),
                       Text(
-                        '+\$${(_plusLuzParaCancha(_canchaSel!) * _duracionSeleccionada).toStringAsFixed(0)}',
+                        '+\$${_plusLuzTotalParaReserva(_canchaSel!, _horaInicioSeleccionada!, _duracionSeleccionada).toStringAsFixed(0)}',
                         style: const TextStyle(
                           color: OquaColors.warning,
                           fontWeight: FontWeight.w600,

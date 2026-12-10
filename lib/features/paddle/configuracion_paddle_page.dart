@@ -8,6 +8,18 @@ import '../../theme/oqua_widgets.dart';
 
 const List<String> _tiposSuperficie = ['Cristal', 'Muro', 'Panorámica'];
 
+// 🎾 Segmentos de duración configurables (reemplazan el viejo precio lineal
+// por hora): cada cancha (y la referencia global) tiene un valor propio para
+// cada combinación segmento × tipo de cliente.
+const List<double> segmentosDuracionPadel = [1.0, 1.5, 2.0, 3.0];
+
+const Map<String, String> _etiquetasSegmento = {
+  '1.0': '1 hora',
+  '1.5': '1:30 horas',
+  '2.0': '2 horas',
+  '3.0': '3 horas',
+};
+
 /// Fila editable del ABM de canchas. No usa TextEditingController (serían
 /// decenas por fila dinámica a crear/destruir) — cada TextFormField usa
 /// `initialValue` + `onChanged` para mutar esta fila directamente.
@@ -17,8 +29,8 @@ class _FilaCanchaPadel {
   String tipoSuperficie;
   bool activa;
   bool permiteTurnosFijos;
-  String precioSocioTxt;
-  String precioExternoTxt;
+  // precioPorDuracionTxt[segmento]['socio'|'externo'] = texto del campo.
+  Map<String, Map<String, String>> precioPorDuracionTxt;
   String precioLuzTxt;
   String horaLuzTxt;
   int ordenVisualizacion;
@@ -29,22 +41,32 @@ class _FilaCanchaPadel {
     required this.tipoSuperficie,
     required this.activa,
     required this.permiteTurnosFijos,
-    required this.precioSocioTxt,
-    required this.precioExternoTxt,
+    required this.precioPorDuracionTxt,
     required this.precioLuzTxt,
     required this.horaLuzTxt,
     required this.ordenVisualizacion,
   });
 
+  static Map<String, Map<String, String>> _vacio() => {
+    for (final d in segmentosDuracionPadel)
+      claveSegmentoDuracion(d): {'socio': '', 'externo': ''},
+  };
+
   factory _FilaCanchaPadel.desdeModelo(CanchaPadelModel c) {
+    final precios = _vacio();
+    c.preciosPorDuracion.forEach((segmento, valores) {
+      precios[segmento] = {
+        'socio': valores['socio']?.toStringAsFixed(0) ?? '',
+        'externo': valores['externo']?.toStringAsFixed(0) ?? '',
+      };
+    });
     return _FilaCanchaPadel(
       idOriginal: c.id,
       nombre: c.nombre,
       tipoSuperficie: c.tipoSuperficie,
       activa: c.activa,
       permiteTurnosFijos: c.permiteTurnosFijos,
-      precioSocioTxt: c.precioBaseHoraSocio?.toStringAsFixed(0) ?? '',
-      precioExternoTxt: c.precioBaseHoraExterno?.toStringAsFixed(0) ?? '',
+      precioPorDuracionTxt: precios,
       precioLuzTxt: c.precioAdicionalLuz?.toStringAsFixed(0) ?? '',
       horaLuzTxt: c.horaInicioLuz?.toString() ?? '',
       ordenVisualizacion: c.ordenVisualizacion,
@@ -58,8 +80,7 @@ class _FilaCanchaPadel {
       tipoSuperficie: 'Cristal',
       activa: true,
       permiteTurnosFijos: true,
-      precioSocioTxt: '',
-      precioExternoTxt: '',
+      precioPorDuracionTxt: _vacio(),
       precioLuzTxt: '',
       horaLuzTxt: '',
       ordenVisualizacion: orden,
@@ -67,14 +88,21 @@ class _FilaCanchaPadel {
   }
 
   CanchaPadelModel aModelo() {
+    final Map<String, Map<String, double>> precios = {};
+    precioPorDuracionTxt.forEach((segmento, valores) {
+      final socio = double.tryParse(valores['socio']?.trim() ?? '');
+      final externo = double.tryParse(valores['externo']?.trim() ?? '');
+      if (socio != null || externo != null) {
+        precios[segmento] = {'socio': socio ?? 0.0, 'externo': externo ?? 0.0};
+      }
+    });
     return CanchaPadelModel(
       id: canchaSinEspacios(nombre),
       nombre: nombre,
       tipoSuperficie: tipoSuperficie,
       activa: activa,
       permiteTurnosFijos: permiteTurnosFijos,
-      precioBaseHoraSocio: double.tryParse(precioSocioTxt.trim()),
-      precioBaseHoraExterno: double.tryParse(precioExternoTxt.trim()),
+      preciosPorDuracion: precios,
       precioAdicionalLuz: double.tryParse(precioLuzTxt.trim()),
       horaInicioLuz: int.tryParse(horaLuzTxt.trim()),
       ordenVisualizacion: ordenVisualizacion,
@@ -95,8 +123,14 @@ class _ConfiguracionPaddlePageState extends State<ConfiguracionPaddlePage> {
   final _formKey = GlobalKey<FormState>();
 
   // Ajustes globales (fallback para cualquier cancha sin override propio).
-  final _precioBaseSocioCtrl = TextEditingController();
-  final _precioBaseExternoCtrl = TextEditingController();
+  // Precio por segmento de duración × tipo de cliente.
+  final Map<String, Map<String, TextEditingController>> _preciosRefCtrl = {
+    for (final d in segmentosDuracionPadel)
+      claveSegmentoDuracion(d): {
+        'socio': TextEditingController(),
+        'externo': TextEditingController(),
+      },
+  };
   final _precioLuzCtrl = TextEditingController();
   final _horaLuzCtrl = TextEditingController();
   final _horaAperturaCtrl = TextEditingController();
@@ -115,8 +149,11 @@ class _ConfiguracionPaddlePageState extends State<ConfiguracionPaddlePage> {
 
   @override
   void dispose() {
-    _precioBaseSocioCtrl.dispose();
-    _precioBaseExternoCtrl.dispose();
+    for (final porTipo in _preciosRefCtrl.values) {
+      for (final ctrl in porTipo.values) {
+        ctrl.dispose();
+      }
+    }
     _precioLuzCtrl.dispose();
     _horaLuzCtrl.dispose();
     _horaAperturaCtrl.dispose();
@@ -132,10 +169,22 @@ class _ConfiguracionPaddlePageState extends State<ConfiguracionPaddlePage> {
           .doc('ajustes_globales')
           .get();
       final datos = docAjustes.data() ?? {};
-      _precioBaseSocioCtrl.text = (datos['precio_base_cancha'] ?? 4500)
-          .toString();
-      _precioBaseExternoCtrl.text = (datos['precio_base_externo'] ?? 6000)
-          .toString();
+      const defaults = {
+        '1.0': {'socio': 4500.0, 'externo': 6000.0},
+        '1.5': {'socio': 6750.0, 'externo': 9000.0},
+        '2.0': {'socio': 9000.0, 'externo': 12000.0},
+        '3.0': {'socio': 13500.0, 'externo': 18000.0},
+      };
+      final rawPrecios =
+          datos['precios_por_duracion'] as Map<String, dynamic>?;
+      for (final clave in _preciosRefCtrl.keys) {
+        final guardado = rawPrecios?[clave] as Map?;
+        final def = defaults[clave]!;
+        _preciosRefCtrl[clave]!['socio']!.text =
+            (guardado?['socio'] ?? def['socio']).toString();
+        _preciosRefCtrl[clave]!['externo']!.text =
+            (guardado?['externo'] ?? def['externo']).toString();
+      }
       _precioLuzCtrl.text = (datos['precio_adicional_luz'] ?? 1500)
           .toString();
       _horaLuzCtrl.text = (datos['hora_inicio_luz'] ?? 20).toString();
@@ -169,10 +218,14 @@ class _ConfiguracionPaddlePageState extends State<ConfiguracionPaddlePage> {
           .collection('configuraciones_paddle')
           .doc('ajustes_globales')
           .set({
-            'precio_base_cancha':
-                double.tryParse(_precioBaseSocioCtrl.text.trim()) ?? 0.0,
-            'precio_base_externo':
-                double.tryParse(_precioBaseExternoCtrl.text.trim()) ?? 0.0,
+            'precios_por_duracion': {
+              for (final entry in _preciosRefCtrl.entries)
+                entry.key: {
+                  'socio': double.tryParse(entry.value['socio']!.text.trim()) ?? 0.0,
+                  'externo':
+                      double.tryParse(entry.value['externo']!.text.trim()) ?? 0.0,
+                },
+            },
             'precio_adicional_luz':
                 double.tryParse(_precioLuzCtrl.text.trim()) ?? 0.0,
             'hora_inicio_luz': int.tryParse(_horaLuzCtrl.text.trim()) ?? 20,
@@ -311,40 +364,63 @@ class _ConfiguracionPaddlePageState extends State<ConfiguracionPaddlePage> {
                             ),
                           ),
                           const SizedBox(height: 24),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _precioBaseSocioCtrl,
-                                  keyboardType: TextInputType.number,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Precio base (Socio)',
-                                    border: OutlineInputBorder(),
-                                    prefixText: '\$ ',
-                                  ),
-                                  validator: (v) => v == null || v.isEmpty
-                                      ? 'Campo requerido'
-                                      : null,
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _precioBaseExternoCtrl,
-                                  keyboardType: TextInputType.number,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Precio base (Externo)',
-                                    border: OutlineInputBorder(),
-                                    prefixText: '\$ ',
-                                  ),
-                                  validator: (v) => v == null || v.isEmpty
-                                      ? 'Campo requerido'
-                                      : null,
-                                ),
-                              ),
-                            ],
+                          const Text(
+                            'Precio por segmento de duración (Socio / Externo):',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 12),
+                          ...segmentosDuracionPadel.map((d) {
+                            final clave = claveSegmentoDuracion(d);
+                            final ctrls = _preciosRefCtrl[clave]!;
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 16),
+                              child: Row(
+                                children: [
+                                  SizedBox(
+                                    width: 90,
+                                    child: Text(
+                                      _etiquetasSegmento[clave] ?? clave,
+                                      style: const TextStyle(fontSize: 13),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: TextFormField(
+                                      controller: ctrls['socio'],
+                                      keyboardType: TextInputType.number,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Socio',
+                                        border: OutlineInputBorder(),
+                                        prefixText: '\$ ',
+                                      ),
+                                      validator: (v) => v == null || v.isEmpty
+                                          ? 'Campo requerido'
+                                          : null,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: TextFormField(
+                                      controller: ctrls['externo'],
+                                      keyboardType: TextInputType.number,
+                                      decoration: const InputDecoration(
+                                        labelText: 'Externo',
+                                        border: OutlineInputBorder(),
+                                        prefixText: '\$ ',
+                                      ),
+                                      validator: (v) => v == null || v.isEmpty
+                                          ? 'Campo requerido'
+                                          : null,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                          const SizedBox(height: 4),
                           Row(
                             children: [
                               Expanded(
@@ -579,37 +655,57 @@ class _ConfiguracionPaddlePageState extends State<ConfiguracionPaddlePage> {
             ],
           ),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: TextFormField(
-                  initialValue: fila.precioSocioTxt,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Precio socio (opcional)',
-                    isDense: true,
-                    border: OutlineInputBorder(),
-                    prefixText: '\$ ',
-                  ),
-                  onChanged: (v) => fila.precioSocioTxt = v,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: TextFormField(
-                  initialValue: fila.precioExternoTxt,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Precio externo (opcional)',
-                    isDense: true,
-                    border: OutlineInputBorder(),
-                    prefixText: '\$ ',
-                  ),
-                  onChanged: (v) => fila.precioExternoTxt = v,
-                ),
-              ),
-            ],
+          const Text(
+            'Precio por duración (opcional, deja en blanco para usar la referencia):',
+            style: TextStyle(fontSize: 12, color: OquaColors.textSecondary),
           ),
+          const SizedBox(height: 4),
+          ...segmentosDuracionPadel.map((d) {
+            final clave = claveSegmentoDuracion(d);
+            final valores = fila.precioPorDuracionTxt[clave]!;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 72,
+                    child: Text(
+                      _etiquetasSegmento[clave] ?? clave,
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: TextFormField(
+                      initialValue: valores['socio'],
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Socio',
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                        prefixText: '\$ ',
+                      ),
+                      onChanged: (v) => valores['socio'] = v,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextFormField(
+                      initialValue: valores['externo'],
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Externo',
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                        prefixText: '\$ ',
+                      ),
+                      onChanged: (v) => valores['externo'] = v,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
           const SizedBox(height: 8),
           Row(
             children: [

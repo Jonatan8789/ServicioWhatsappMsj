@@ -1309,11 +1309,11 @@ class _DashboardPageState extends State<DashboardPage> {
                           const ExploradorHistorialPreciosPage(),
                     ),
                   ),
-                _buildMenuSectionLabel('Profesores'),
-                if (_coincideFiltro('Staff Profesores'))
+                _buildMenuSectionLabel('Staff Club'),
+                if (_coincideFiltro('Staff Club'))
                   _buildMenuItem(
                     Icons.badge_rounded,
-                    'Staff Profesores',
+                    'Staff Club',
                     onTap: () => setState(
                       () => _pantallaActual = ProfesoresPage(
                         esAdmin: widget.rolUsuario == 'admin',

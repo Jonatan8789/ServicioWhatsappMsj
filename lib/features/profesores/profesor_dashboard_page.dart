@@ -61,19 +61,60 @@ class _ProfesorDashboardPageState extends State<ProfesorDashboardPage> {
     return "${hoy.year}-${hoy.month.toString().padLeft(2, '0')}-${hoy.day.toString().padLeft(2, '0')}";
   }
 
+  // 🎯 Staff Club: alguien con más de una actividad (ej. Guardavidas +
+  // Maestranza) tiene que elegir cuál está fichando — antes siempre se
+  // mandaba la primera especialidad sin preguntar, lo que mezclaba horas de
+  // una actividad en la liquidación de otra.
+  Future<String?> _elegirActividadParaFichaje(List<String> especialidades) {
+    String seleccionada = especialidades.first;
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          title: const Text('¿Qué actividad estás fichando?'),
+          content: DropdownButtonFormField<String>(
+            initialValue: seleccionada,
+            items: especialidades
+                .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                .toList(),
+            onChanged: (v) =>
+                setModalState(() => seleccionada = v ?? seleccionada),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, seleccionada),
+              child: const Text('Confirmar'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _marcarFichaje(String proximoTipo) async {
+    final especialidades = List<String>.from(
+      widget.profesorData['especialidades'] ?? [],
+    );
+    String especialidad = especialidades.isNotEmpty
+        ? especialidades.first
+        : '';
+    if (especialidades.length > 1) {
+      final elegida = await _elegirActividadParaFichaje(especialidades);
+      if (elegida == null) return;
+      especialidad = elegida;
+    }
+
     setState(() => _fichando = true);
     try {
       final String tipo = await FichajeProfesorService.ficharProfesor(
         profesorId: widget.profesorId,
         nombreProfesor: widget.profesorData['nombre'] ?? 'Profesor',
         dniProfesor: widget.profesorData['dni'] ?? '',
-        especialidad:
-            (widget.profesorData['especialidades'] as List?)?.isNotEmpty ==
-                true
-            ? (widget.profesorData['especialidades'] as List).first
-                  .toString()
-            : '',
+        especialidad: especialidad,
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

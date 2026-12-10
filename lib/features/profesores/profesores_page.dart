@@ -51,15 +51,33 @@ class _ProfesoresPageState extends State<ProfesoresPage> {
     try {
       final db = FirebaseFirestore.instance;
 
-      // Cargar lista de deportes
-      final docDeportes = await db
+      // 🎯 Staff Club: las "especialidades" seleccionables ahora salen de la
+      // lista unificada de actividades (deportes + roles como Guardavidas,
+      // Maestranza, Administración, Coordinación). Si todavía no se cargó
+      // esa config (actividades_staff vacío), cae a la vieja lista de
+      // deportes para no dejar la pantalla sin opciones.
+      final docActividades = await db
           .collection('configuracion')
-          .doc('deportes')
+          .doc('actividades_staff')
           .get();
-      if (docDeportes.exists) {
-        _deportesDisponibles = List<String>.from(
-          docDeportes.data()?['lista'] ?? [],
-        );
+      final actividades = List<dynamic>.from(
+        docActividades.data()?['actividades'] ?? [],
+      );
+      if (actividades.isNotEmpty) {
+        _deportesDisponibles = actividades
+            .map((a) => (a as Map)['nombre']?.toString() ?? '')
+            .where((n) => n.isNotEmpty)
+            .toList();
+      } else {
+        final docDeportes = await db
+            .collection('configuracion')
+            .doc('deportes')
+            .get();
+        if (docDeportes.exists) {
+          _deportesDisponibles = List<String>.from(
+            docDeportes.data()?['lista'] ?? [],
+          );
+        }
       }
 
       // Si el usuario es Profesor (no admin), cargamos directamente su perfil
@@ -275,7 +293,7 @@ class _ProfesoresPageState extends State<ProfesoresPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Gestión de Staff y Profesores',
+          'Staff Club',
           style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.bold,
@@ -430,7 +448,7 @@ class _ProfesoresPageState extends State<ProfesoresPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Nómina del Staff de Profesores',
+            'Nómina del Staff Club',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,

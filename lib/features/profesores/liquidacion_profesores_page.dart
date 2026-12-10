@@ -27,7 +27,7 @@ class _LiquidacionesProfesoresPageState
   // consulta de horas pendientes para TODOS los profesores, agrupada en
   // memoria) que se piden una vez al entrar y se refrescan solas después
   // de emitir una liquidación.
-  Future<List<QuerySnapshot>>? _consolidadoFuture;
+  Future<List<dynamic>>? _consolidadoFuture;
 
   void _cargarConsolidado() {
     _consolidadoFuture = Future.wait([
@@ -37,7 +37,28 @@ class _LiquidacionesProfesoresPageState
           .collection('registro_horas_profes')
           .where('liquidado', isEqualTo: false)
           .get(),
+      // 🎯 Staff Club: % de comisión configurable por actividad (ver
+      // configuracion_page.dart → "Actividades de Staff").
+      _firestore.collection('configuracion').doc('actividades_staff').get(),
     ]);
+  }
+
+  // Si una actividad no está cargada en actividades_staff (todavía no
+  // migrada a la config nueva), se liquida al 100% para no romper
+  // liquidaciones existentes.
+  double _porcentajeComisionPara(
+    DocumentSnapshot docActividades,
+    String actividad,
+  ) {
+    final data = docActividades.data() as Map<String, dynamic>?;
+    final lista = List<dynamic>.from(data?['actividades'] ?? []);
+    for (final a in lista) {
+      final nombre = (a as Map)['nombre']?.toString() ?? '';
+      if (nombre.toLowerCase() == actividad.toLowerCase()) {
+        return (a['porcentajeComision'] as num?)?.toDouble() ?? 100.0;
+      }
+    }
+    return 100.0;
   }
 
   @override
@@ -56,14 +77,31 @@ class _LiquidacionesProfesoresPageState
     List<String> actividadesDisponibles = ['Guardavidas', 'Natatorio', 'Pádel'];
 
     try {
-      final docDeportes = await _firestore
+      // 🎯 Staff Club: lista unificada de actividades (deportes + roles como
+      // Guardavidas/Maestranza/Administración/Coordinación). Si todavía no
+      // se cargó (actividades_staff vacío), cae a la vieja lista de
+      // deportes.
+      final docActividades = await _firestore
           .collection('configuracion')
-          .doc('deportes')
+          .doc('actividades_staff')
           .get();
-      if (docDeportes.exists && docDeportes.data() != null) {
-        final List<dynamic> listaRaw = docDeportes.data()!['lista'] ?? [];
-        if (listaRaw.isNotEmpty) {
-          actividadesDisponibles = List<String>.from(listaRaw);
+      final List<dynamic> listaActividades =
+          docActividades.data()?['actividades'] ?? [];
+      if (listaActividades.isNotEmpty) {
+        actividadesDisponibles = listaActividades
+            .map((a) => (a as Map)['nombre']?.toString() ?? '')
+            .where((n) => n.isNotEmpty)
+            .toList();
+      } else {
+        final docDeportes = await _firestore
+            .collection('configuracion')
+            .doc('deportes')
+            .get();
+        if (docDeportes.exists && docDeportes.data() != null) {
+          final List<dynamic> listaRaw = docDeportes.data()!['lista'] ?? [];
+          if (listaRaw.isNotEmpty) {
+            actividadesDisponibles = List<String>.from(listaRaw);
+          }
         }
       }
     } catch (_) {}
@@ -411,16 +449,17 @@ class _LiquidacionesProfesoresPageState
   }
 
   Widget _buildConsolidadoHoras() {
-    return FutureBuilder<List<QuerySnapshot>>(
+    return FutureBuilder<List<dynamic>>(
       future: _consolidadoFuture,
       builder: (context, snapConsolidado) {
         if (!snapConsolidado.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final listaTarifas = snapConsolidado.data![0].docs;
-        final profes = snapConsolidado.data![1].docs;
-        final horasPendientes = snapConsolidado.data![2].docs;
+        final listaTarifas = (snapConsolidado.data![0] as QuerySnapshot).docs;
+        final profes = (snapConsolidado.data![1] as QuerySnapshot).docs;
+        final horasPendientes = (snapConsolidado.data![2] as QuerySnapshot).docs;
+        final docActividades = snapConsolidado.data![3] as DocumentSnapshot;
 
         // Agrupado una sola vez en memoria en vez de una consulta en vivo
         // por profesor.
@@ -459,7 +498,12 @@ class _LiquidacionesProfesoresPageState
                 fechaHoraTrabajada: fechaHora,
               );
 
-              final double subtotalARS = cantHoras * tarifaAplicable;
+              final double porcentajeComision = _porcentajeComisionPara(
+                docActividades,
+                actividad,
+              );
+              final double subtotalARS =
+                  cantHoras * tarifaAplicable * (porcentajeComision / 100);
 
               totalHorasPorActividad[actividad] =
                   (totalHorasPorActividad[actividad] ?? 0) + cantHoras;
