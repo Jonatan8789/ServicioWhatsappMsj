@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -73,11 +74,52 @@ class _CalendarioPageState extends State<CalendarioPage> {
   DateTime _mesFocus = DateTime.now();
   CalendarFormat _formato = CalendarFormat.month;
   Set<String> _diasConContenido = {};
+  bool _sincronizando = false;
 
   @override
   void initState() {
     super.initState();
     _cargarMarcadoresDelMes(_mesFocus);
+  }
+
+  // 🧪 Dispara 'generarOcurrenciasCronogramasManual' (Cloud Function) para
+  // materializar de inmediato las ocurrencias de TODOS los cronogramas
+  // existentes, sin esperar al cron nocturno — hace falta una sola vez para
+  // los cronogramas que ya estaban cargados antes de este deploy (el
+  // trigger de creación sólo corre para cronogramas nuevos de acá en más).
+  Future<void> _sincronizarCronogramasAhora() async {
+    setState(() => _sincronizando = true);
+    try {
+      final resp = await FirebaseFunctions.instance
+          .httpsCallable('generarOcurrenciasCronogramasManual')
+          .call();
+      await _cargarMarcadoresDelMes(_mesFocus);
+      if (!mounted) return;
+      if (resp.data['success'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '✅ Cronogramas sincronizados — ${resp.data['ocurrenciasCreadas'] ?? 0} clases generadas de ${resp.data['cronogramas'] ?? 0} cronogramas.',
+            ),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('❌ Error: ${resp.data['error'] ?? 'desconocido'}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('❌ Error: $e'), backgroundColor: Colors.red),
+      );
+    } finally {
+      if (mounted) setState(() => _sincronizando = false);
+    }
   }
 
   String _claveDia(DateTime d) => '${d.year}-${d.month}-${d.day}';
@@ -121,34 +163,65 @@ class _CalendarioPageState extends State<CalendarioPage> {
     return Scaffold(
       backgroundColor: OquaColors.background,
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final bool esMovil = constraints.maxWidth < 900;
-            final calendario = _buildCalendario();
-            final agenda = _buildAgendaDelDia();
-
-            if (esMovil) {
-              return SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [calendario, const SizedBox(height: 20), agenda],
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: _sincronizando ? null : _sincronizarCronogramasAhora,
+                  icon: _sincronizando
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.sync_rounded, size: 18),
+                  label: Text(
+                    _sincronizando
+                        ? 'Sincronizando...'
+                        : 'Sincronizar cronogramas ahora',
+                  ),
                 ),
-              );
-            }
-
-            return Padding(
-              padding: const EdgeInsets.all(32),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(flex: 2, child: calendario),
-                  const SizedBox(width: 24),
-                  Expanded(flex: 3, child: agenda),
-                ],
               ),
-            );
-          },
+            ),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final bool esMovil = constraints.maxWidth < 900;
+                  final calendario = _buildCalendario();
+                  final agenda = _buildAgendaDelDia();
+
+                  if (esMovil) {
+                    return SingleChildScrollView(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          calendario,
+                          const SizedBox(height: 20),
+                          agenda,
+                        ],
+                      ),
+                    );
+                  }
+
+                  return Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(flex: 2, child: calendario),
+                        const SizedBox(width: 24),
+                        Expanded(flex: 3, child: agenda),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -245,8 +318,12 @@ class _CalendarioPageState extends State<CalendarioPage> {
           ),
           const SizedBox(height: 20),
           _buildSeccionClases(
-            titulo: 'Natación / Otras actividades',
-            icono: Icons.pool_rounded,
+            // El cronograma no es sólo natación — un profesor puede tener
+            // 'Pádel' (u otro deporte) entre sus especialidades y las
+            // clases se agendan igual acá (ver cronogramas_page.dart). El
+            // deporte real de cada clase se muestra en el título de su tile.
+            titulo: 'Clases de cronograma',
+            icono: Icons.schedule_rounded,
             coleccion: 'clases_cronograma',
           ),
           const SizedBox(height: 20),
