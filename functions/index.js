@@ -1,7 +1,7 @@
 const { setGlobalOptions } = require("firebase-functions");
 const { onRequest } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler"); // 👈 Importamos onSchedule para v2
-const { onDocumentWritten } = require("firebase-functions/v2/firestore");
+const { onDocumentWritten, onDocumentCreated, onDocumentDeleted } = require("firebase-functions/v2/firestore");
 const logger = require("firebase-functions/logger");
 
 setGlobalOptions({ maxInstances: 10 });
@@ -2152,6 +2152,130 @@ exports.generarOcurrenciasTurnosFijosClasesPadel = onSchedule({
         }
     }
     logger.info(`generarOcurrenciasTurnosFijosClasesPadel: turnos=${turnosSnap.size}, ocurrenciasCreadas=${totalCreadas}, conflictos=${totalConflictos}, vencidas=${totalVencidas}`);
+});
+
+// =========================================================================
+// 📅 CALENDARIO — ocurrencias materializadas de 'cronogramas' (clases de
+// natación/otros deportes, no pádel). Un 'cronograma' es sólo una regla
+// recurrente semanal (idProfesor, deporte, dias, idBloqueHorario, ver
+// cronogramas_page.dart) sin fecha propia; acá se materializa, mismo
+// patrón que _generarOcurrenciasDeUnTurno (pádel), una ocurrencia real por
+// cada fecha concreta dentro del horizonte rodante, para poder cargar una
+// suplencia o cancelar UN día puntual sin tocar la regla general.
+//
+// A diferencia de pádel, un cronograma puede tener VARIOS días por semana
+// (cronograma.dias), y no reserva ningún recurso compartido (no hay
+// cancha/slot que pueda chocar) — alcanza con un ID determinístico
+// '{cronogramaId}_{fechaIdStr}' + get() directo para no duplicar, sin
+// necesitar transacción.
+// =========================================================================
+
+const DIAS_SEMANA_CRONOGRAMA = {
+    'Lunes': 1, 'Martes': 2, 'Miércoles': 3, 'Jueves': 4, 'Viernes': 5, 'Sábado': 6, 'Domingo': 7,
+};
+
+async function _generarOcurrenciasDeUnCronograma(db, cronograma) {
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+    const dias = Array.isArray(cronograma.dias) ? cronograma.dias : [];
+    let creadas = 0;
+    for (const nombreDia of dias) {
+        const diaSemana = DIAS_SEMANA_CRONOGRAMA[nombreDia];
+        if (!diaSemana) continue;
+        const diffDias = (diaSemana - (hoy.getDay() === 0 ? 7 : hoy.getDay()) + 7) % 7;
+        const primeraFecha = new Date(hoy.getTime() + diffDias * 24 * 60 * 60 * 1000);
+        for (let semana = 0; semana < HORIZONTE_SEMANAS_TURNO_FIJO; semana++) {
+            const fecha = new Date(primeraFecha.getTime() + semana * 7 * 24 * 60 * 60 * 1000);
+            const fechaIdStr = _fechaIdStrCancha(fecha);
+            const ref = db.collection('clases_cronograma').doc(`${cronograma.id}_${fechaIdStr}`);
+            if ((await ref.get()).exists) continue;
+            await ref.set({
+                cronogramaId: cronograma.id,
+                idProfesor: cronograma.idProfesor || '',
+                nombreProfesor: cronograma.nombreProfesor || '',
+                deporte: cronograma.deporte || '',
+                idBloqueHorario: cronograma.idBloqueHorario || '',
+                fecha: admin.firestore.Timestamp.fromDate(fecha),
+                estadoClase: 'Programada',
+                profesorSuplenteId: null,
+                profesorSuplenteNombre: null,
+                motivoSuplencia: null,
+                creadoEl: admin.firestore.FieldValue.serverTimestamp(),
+            });
+            creadas++;
+        }
+    }
+    return { creadas };
+}
+
+// Al crear un cronograma, materializa de inmediato sus próximas ocurrencias
+// — mismo criterio que _crearTurnoRecurrenteClasePadel llama a
+// _generarOcurrenciasDeUnTurno al crear el turno, para no esperar al cron
+// nocturno.
+exports.generarOcurrenciasAlCrearCronograma = onDocumentCreated('cronogramas/{cronogramaId}', async (event) => {
+    const db = admin.firestore();
+    const cronograma = { id: event.params.cronogramaId, ...event.data.data() };
+    const { creadas } = await _generarOcurrenciasDeUnCronograma(db, cronograma);
+    logger.info(`generarOcurrenciasAlCrearCronograma: cronograma=${cronograma.id}, ocurrenciasCreadas=${creadas}`);
+});
+
+// Al borrar un cronograma, libera sólo las ocurrencias FUTURAS ya
+// materializadas — las pasadas quedan como historial (no tienen cupo ni
+// alumnos "colgados" como en clases_padel, así que no hace falta el
+// chequeo conservador de clasesConAlumnos).
+exports.borrarOcurrenciasAlEliminarCronograma = onDocumentDeleted('cronogramas/{cronogramaId}', async (event) => {
+    const db = admin.firestore();
+    const cronogramaId = event.params.cronogramaId;
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+    const futurasSnap = await db.collection('clases_cronograma')
+        .where('cronogramaId', '==', cronogramaId)
+        .where('fecha', '>=', admin.firestore.Timestamp.fromDate(hoy))
+        .get();
+    const batch = db.batch();
+    futurasSnap.docs.forEach((doc) => batch.delete(doc.ref));
+    await batch.commit();
+    logger.info(`borrarOcurrenciasAlEliminarCronograma: cronograma=${cronogramaId}, borradas=${futurasSnap.size}`);
+});
+
+// ⏰ Empuja el horizonte rodante de TODOS los cronogramas, mismo criterio
+// que generarOcurrenciasTurnosFijosClasesPadel — en su primera corrida
+// post-deploy materializa también las próximas semanas de los cronogramas
+// ya existentes, sin necesitar script de migración.
+exports.generarOcurrenciasCronogramas = onSchedule({
+    schedule: '30 10 * * *',
+    timeZone: 'America/Argentina/Buenos_Aires',
+    timeoutSeconds: 540,
+}, async () => {
+    const db = admin.firestore();
+    const cronogramasSnap = await db.collection('cronogramas').get();
+    let totalCreadas = 0;
+    for (const doc of cronogramasSnap.docs) {
+        const cronograma = { id: doc.id, ...doc.data() };
+        const { creadas } = await _generarOcurrenciasDeUnCronograma(db, cronograma);
+        totalCreadas += creadas;
+    }
+    logger.info(`generarOcurrenciasCronogramas: cronogramas=${cronogramasSnap.size}, ocurrenciasCreadas=${totalCreadas}`);
+});
+
+// 🧪 Disparo manual para no esperar al cron nocturno (poblar el Calendario
+// recién desplegado, o testing).
+exports.generarOcurrenciasCronogramasManual = functions.https.onCall(async (data, context) => {
+    ({ data, context } = _normalizarArgsOnCall(data, context));
+    await requireAdmin(context);
+    try {
+        const db = admin.firestore();
+        const cronogramasSnap = await db.collection('cronogramas').get();
+        let totalCreadas = 0;
+        for (const doc of cronogramasSnap.docs) {
+            const cronograma = { id: doc.id, ...doc.data() };
+            const { creadas } = await _generarOcurrenciasDeUnCronograma(db, cronograma);
+            totalCreadas += creadas;
+        }
+        return { success: true, cronogramas: cronogramasSnap.size, ocurrenciasCreadas: totalCreadas };
+    } catch (error) {
+        return { success: false, error: error.message };
+    }
 });
 
 // =========================================================================

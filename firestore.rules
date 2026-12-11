@@ -264,6 +264,14 @@ service cloud.firestore {
           'inscriptosIds', 'inscriptosNombres',
           'listaEsperaIds', 'listaEsperaNombres',
         ]);
+      // Suplencia/cancelación puntual del día (Calendario): el staff puede
+      // cargar un profesor sustituto o cancelar SOLO esa ocurrencia, sin
+      // tocar cupo/inscriptos ni el turno recurrente que la generó.
+      allow update: if esStaffOperativo() &&
+        soloModifica([
+          'profesorSuplenteId', 'profesorSuplenteNombre',
+          'motivoSuplencia', 'estadoClase',
+        ]);
       allow delete: if esStaffOperativo();
     }
     // 💳 Pago de UN alumno por UNA ocurrencia de clase — la auditoría de
@@ -305,6 +313,28 @@ service cloud.firestore {
     match /torneos/{torneoId}/parejas_inscriptas/{inscripcionId} { allow read, write: if estaAutenticado(); }
     match /inscripciones/{document=**} { allow read, write: if estaAutenticado(); }
     match /cronogramas/{document=**} { allow read: if estaAutenticado(); allow write: if esAdmin(); }
+
+    // 📅 Ocurrencias materializadas por fecha de un `cronograma` (Calendario,
+    // ver functions/index.js). Solo las Cloud Functions (Admin SDK) crean y
+    // borran — el cliente únicamente puede cargar/revertir una suplencia o
+    // cancelar ESA ocurrencia puntual, igual criterio que clases_padel.
+    match /clases_cronograma/{claseId} {
+      allow read: if estaAutenticado();
+      allow create: if false;
+      allow update: if esStaffOperativo() &&
+        soloModifica([
+          'profesorSuplenteId', 'profesorSuplenteNombre',
+          'motivoSuplencia', 'estadoClase',
+        ]);
+      allow delete: if false;
+    }
+
+    // 📅 Eventos especiales / reuniones sueltos del Calendario — sin motor
+    // recurrente detrás, CRUD directo del staff operativo.
+    match /eventos_calendario/{eventoId} {
+      allow read: if estaAutenticado();
+      allow create, update, delete: if esStaffOperativo();
+    }
 
     // 🏋️ GIMNASIO: clases con lista de espera FIFO y rutinas, ver
     // clase_gimnasio_repository.dart / rutina_model.dart.

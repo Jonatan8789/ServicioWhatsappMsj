@@ -29,6 +29,7 @@ import '../socios/editar_socio_page.dart';
 import '../tarifas/tarifas_page.dart';
 import '../admin/promociones_ingreso_page.dart';
 import '../profesores/cronogramas_page.dart';
+import '../calendario/calendario_page.dart';
 import '../asistencias/nomina_diaria_page.dart';
 import '../asistencias/control_acceso_page.dart';
 import '../mensajeria/mensajeria_page.dart';
@@ -1342,6 +1343,14 @@ class _DashboardPageState extends State<DashboardPage> {
                     'Asignar Cronogramas',
                     onTap: () => setState(
                       () => _pantallaActual = const CronogramasPage(),
+                    ),
+                  ),
+                if (_coincideFiltro('Calendario'))
+                  _buildMenuItem(
+                    Icons.calendar_month_rounded,
+                    'Calendario',
+                    onTap: () => setState(
+                      () => _pantallaActual = const CalendarioPage(),
                     ),
                   ),
 

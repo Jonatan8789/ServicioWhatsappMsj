@@ -25,6 +25,11 @@ class ClasePadelModel {
   final String estadoClase; // 'Programada' | 'Cancelada'
   final String? turnoRecurrenteClaseId;
   final String creadoPor;
+  // Suplencia puntual para ESTE día: el titular (profesorId/profesorNombre)
+  // nunca se sobreescribe, se preserva como historial.
+  final String? profesorSuplenteId;
+  final String? profesorSuplenteNombre;
+  final String? motivoSuplencia;
 
   ClasePadelModel({
     required this.id,
@@ -45,7 +50,17 @@ class ClasePadelModel {
     this.estadoClase = 'Programada',
     this.turnoRecurrenteClaseId,
     required this.creadoPor,
+    this.profesorSuplenteId,
+    this.profesorSuplenteNombre,
+    this.motivoSuplencia,
   });
+
+  /// Profesor que efectivamente da la clase este día: el suplente si hay uno
+  /// cargado, si no el titular.
+  String get profesorDelDiaId => profesorSuplenteId ?? profesorId;
+  String get profesorDelDiaNombre => profesorSuplenteNombre ?? profesorNombre;
+  bool get tieneSuplente =>
+      profesorSuplenteId != null && profesorSuplenteId!.isNotEmpty;
 
   Map<String, dynamic> toFirestore() {
     return {
@@ -66,6 +81,9 @@ class ClasePadelModel {
       'estadoClase': estadoClase,
       'turnoRecurrenteClaseId': turnoRecurrenteClaseId,
       'creadoPor': creadoPor,
+      'profesorSuplenteId': profesorSuplenteId,
+      'profesorSuplenteNombre': profesorSuplenteNombre,
+      'motivoSuplencia': motivoSuplencia,
     };
   }
 
@@ -89,6 +107,9 @@ class ClasePadelModel {
       estadoClase: data['estadoClase']?.toString() ?? 'Programada',
       turnoRecurrenteClaseId: data['turnoRecurrenteClaseId']?.toString(),
       creadoPor: data['creadoPor']?.toString() ?? '',
+      profesorSuplenteId: data['profesorSuplenteId']?.toString(),
+      profesorSuplenteNombre: data['profesorSuplenteNombre']?.toString(),
+      motivoSuplencia: data['motivoSuplencia']?.toString(),
     );
   }
 }
