@@ -117,8 +117,14 @@ class _ReservaCanchaScreenState extends State<ReservaCanchaScreen> {
         .get();
     if (!mounted) return;
     setState(() {
+      // 🏷️ Sólo Pro-Shop tageado para Pádel (o 'General') — el resto
+      // (ej. antiparras de natación) sigue vendible desde Caja, pero no
+      // aparece mezclado en este picker rápido de la reserva de pádel.
       _productosProShop = snap.docs
           .map(InventarioGeneralModel.fromFirestore)
+          .where(
+            (p) => p.deporteProShop == 'Pádel' || p.deporteProShop == 'General',
+          )
           .toList();
     });
   }

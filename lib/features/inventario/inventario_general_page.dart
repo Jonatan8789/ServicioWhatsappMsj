@@ -178,6 +178,7 @@ class _InventarioGeneralPageState extends State<InventarioGeneralPage> {
     );
 
     String _tipoSel = articulo?.tipoInventario ?? 'Buffet';
+    String _deporteProShopSel = articulo?.deporteProShop ?? '';
     String _ubicSel = articulo?.ubicacion ?? 'Depósito Central';
     String _categoriaCtrl = articulo?.categoria ?? 'Varios';
     String? _proveedorId = articulo?.proveedorId;
@@ -270,6 +271,29 @@ class _InventarioGeneralPageState extends State<InventarioGeneralPage> {
                       ),
                     ],
                   ),
+                  if (_tipoSel == tipoInventarioProShop) ...[
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<String>(
+                      isExpanded: true,
+                      initialValue: _deporteProShopSel.isEmpty
+                          ? null
+                          : _deporteProShopSel,
+                      decoration: const InputDecoration(
+                        labelText: 'Deporte (Pro-Shop)',
+                        border: OutlineInputBorder(),
+                        hintText:
+                            'Sin asignar: sólo se vende desde Caja, no aparece en ninguna reserva rápida',
+                      ),
+                      items: deportesProShop
+                          .map(
+                            (d) =>
+                                DropdownMenuItem(value: d, child: Text(d)),
+                          )
+                          .toList(),
+                      onChanged: (v) =>
+                          setModalState(() => _deporteProShopSel = v ?? ''),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -553,6 +577,9 @@ class _InventarioGeneralPageState extends State<InventarioGeneralPage> {
                         _tipoSel == 'Buffet' &&
                         (_categoriaCtrl == 'Minutas' ||
                             _categoriaCtrl == 'Menú Diario'),
+                    'deporteProShop': _tipoSel == tipoInventarioProShop
+                        ? _deporteProShopSel
+                        : '',
                   };
 
                   final String usuarioActual =
@@ -1033,7 +1060,9 @@ class _InventarioGeneralPageState extends State<InventarioGeneralPage> {
                                 ),
                               ),
                               subtitle: Text(
-                                'SKU: ${item.codigoInterno.isEmpty ? '-' : item.codigoInterno} | Sector: ${item.tipoInventario} ➔ ${item.ubicacion}',
+                                item.tipoInventario == tipoInventarioProShop
+                                    ? 'SKU: ${item.codigoInterno.isEmpty ? '-' : item.codigoInterno} | Sector: ${item.tipoInventario} ➔ ${item.ubicacion} | Deporte: ${item.deporteProShop.isEmpty ? 'Sin asignar' : item.deporteProShop}'
+                                    : 'SKU: ${item.codigoInterno.isEmpty ? '-' : item.codigoInterno} | Sector: ${item.tipoInventario} ➔ ${item.ubicacion}',
                                 style: const TextStyle(fontSize: 12),
                               ),
                               trailing: Row(

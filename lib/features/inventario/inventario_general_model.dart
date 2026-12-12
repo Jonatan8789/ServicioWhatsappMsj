@@ -10,6 +10,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 const String tipoInventarioProShop = 'Pro-Shop / Indumentaria';
 const String tipoInventarioMantenimiento = 'Insumos / Mantenimiento';
 
+// 🏷️ Sub-categoría DENTRO del Pro-Shop para saber en qué "Nueva Reserva"
+// (pádel, natación, ...) aparece como venta rápida — sin esto, un ítem de
+// Pro-Shop de cualquier deporte (ej. antiparras de natación) aparecía
+// mezclado en el picker rápido de la reserva de pádel. Vacío ('') = sólo
+// se vende desde Caja, no aparece en ningún picker rápido de reserva.
+const List<String> deportesProShop = ['Pádel', 'Natación', 'General'];
+
 class ComponenteComboGeneral {
   final String itemInventarioId;
   final int cantidad;
@@ -58,6 +65,9 @@ class InventarioGeneralModel {
   final bool esCombo;
   final List<ComponenteComboGeneral> componentes;
   final bool requiereCocina;
+  // Sólo tiene sentido cuando tipoInventario == tipoInventarioProShop — ver
+  // deportesProShop. '' = no aparece en ningún picker rápido de reserva.
+  final String deporteProShop;
 
   InventarioGeneralModel({
     required this.id,
@@ -77,6 +87,7 @@ class InventarioGeneralModel {
     required this.esCombo,
     required this.componentes,
     required this.requiereCocina,
+    this.deporteProShop = '',
   });
 
   factory InventarioGeneralModel.fromFirestore(DocumentSnapshot doc) {
@@ -107,6 +118,7 @@ class InventarioGeneralModel {
               .toList() ??
           [],
       requiereCocina: data['requiereCocina'] ?? false,
+      deporteProShop: data['deporteProShop'] ?? '',
     );
   }
 
@@ -128,6 +140,7 @@ class InventarioGeneralModel {
       'esCombo': esCombo,
       'componentes': componentes.map((c) => c.toMap()).toList(),
       'requiereCocina': requiereCocina,
+      'deporteProShop': deporteProShop,
     };
   }
 }

@@ -178,8 +178,14 @@ class _CanchasPageState extends State<CanchasPage> {
         .get();
     if (!mounted) return;
     setState(() {
+      // 🏷️ Sólo Pro-Shop tageado para Pádel (o 'General') — el resto (ej.
+      // antiparras de natación) sigue vendible desde Caja, pero no
+      // aparece mezclado en este picker rápido de turno de pádel.
       _productosProShop = snap.docs
           .map(InventarioGeneralModel.fromFirestore)
+          .where(
+            (p) => p.deporteProShop == 'Pádel' || p.deporteProShop == 'General',
+          )
           .toList();
       _cargandoProShop = false;
     });
