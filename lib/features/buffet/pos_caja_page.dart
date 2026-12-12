@@ -2866,15 +2866,42 @@ class _PosCajaPageState extends State<PosCajaPage> {
                                                     ),
                                                   ),
                                                   const SizedBox(height: 6),
-                                                  Text(
-                                                    '\$${p.precio.toStringAsFixed(0)}',
-                                                    style: const TextStyle(
-                                                      fontSize: 16,
-                                                      fontWeight:
-                                                          FontWeight.w800,
-                                                      color:
-                                                          OquaColors.deepTeal,
-                                                    ),
+                                                  Row(
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .spaceBetween,
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment.end,
+                                                    children: [
+                                                      Text(
+                                                        '\$${p.precio.toStringAsFixed(0)}',
+                                                        style: const TextStyle(
+                                                          fontSize: 16,
+                                                          fontWeight:
+                                                              FontWeight.w800,
+                                                          color: OquaColors
+                                                              .deepTeal,
+                                                        ),
+                                                      ),
+                                                      if (!p.esCombo)
+                                                        Text(
+                                                          'Stock: ${p.stock}',
+                                                          style: TextStyle(
+                                                            fontSize: 10.5,
+                                                            fontWeight:
+                                                                FontWeight
+                                                                    .w700,
+                                                            color: p.stock <= 0
+                                                                ? OquaColors
+                                                                      .danger
+                                                                : stockBajo
+                                                                ? OquaColors
+                                                                      .warning
+                                                                : OquaColors
+                                                                      .textMuted,
+                                                          ),
+                                                        ),
+                                                    ],
                                                   ),
                                                 ],
                                               ),
