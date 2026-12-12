@@ -1,7 +1,7 @@
 const { setGlobalOptions } = require("firebase-functions");
 const { onRequest } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler"); // 👈 Importamos onSchedule para v2
-const { onDocumentWritten, onDocumentCreated, onDocumentDeleted } = require("firebase-functions/v2/firestore");
+const { onDocumentWritten, onDocumentCreated, onDocumentUpdated, onDocumentDeleted } = require("firebase-functions/v2/firestore");
 const logger = require("firebase-functions/logger");
 
 setGlobalOptions({ maxInstances: 10 });
@@ -2236,6 +2236,67 @@ exports.borrarOcurrenciasAlEliminarCronograma = onDocumentDeleted('cronogramas/{
     futurasSnap.docs.forEach((doc) => batch.delete(doc.ref));
     await batch.commit();
     logger.info(`borrarOcurrenciasAlEliminarCronograma: cronograma=${cronogramaId}, borradas=${futurasSnap.size}`);
+});
+
+// Al editar un cronograma in-place (cambiar profesor/deporte/bloque/días),
+// propaga el cambio a las ocurrencias FUTURAS ya materializadas — sin esto,
+// _generarOcurrenciasDeUnCronograma (create-si-no-existe) nunca las toca y
+// el Calendario se queda mostrando datos viejos para siempre.
+//
+// Preserva SIEMPRE una suplencia/cancelación ya cargada en un día puntual:
+// sólo se tocan idProfesor/nombreProfesor/deporte/idBloqueHorario, nunca
+// profesorSuplenteId/profesorSuplenteNombre/motivoSuplencia/estadoClase.
+exports.actualizarOcurrenciasAlEditarCronograma = onDocumentUpdated('cronogramas/{cronogramaId}', async (event) => {
+    const db = admin.firestore();
+    const cronogramaId = event.params.cronogramaId;
+    const antes = event.data.before.data();
+    const despues = { id: cronogramaId, ...event.data.after.data() };
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+
+    const diasAntes = Array.isArray(antes.dias) ? antes.dias : [];
+    const diasDespues = Array.isArray(despues.dias) ? despues.dias : [];
+    const diasQuitados = diasAntes.filter((d) => !diasDespues.includes(d));
+
+    const futurasSnap = await db.collection('clases_cronograma')
+        .where('cronogramaId', '==', cronogramaId)
+        .where('fecha', '>=', admin.firestore.Timestamp.fromDate(hoy))
+        .get();
+
+    let borradas = 0;
+    let actualizadas = 0;
+    if (futurasSnap.size) {
+        const batch = db.batch();
+        const camposCambiaron = antes.idProfesor !== despues.idProfesor ||
+            antes.nombreProfesor !== despues.nombreProfesor ||
+            antes.deporte !== despues.deporte ||
+            antes.idBloqueHorario !== despues.idBloqueHorario;
+
+        futurasSnap.docs.forEach((doc) => {
+            const fecha = doc.data().fecha.toDate();
+            const diaSemanaNum = fecha.getDay() === 0 ? 7 : fecha.getDay();
+            const nombreDia = Object.keys(DIAS_SEMANA_CRONOGRAMA)
+                .find((k) => DIAS_SEMANA_CRONOGRAMA[k] === diaSemanaNum);
+            if (nombreDia && diasQuitados.includes(nombreDia)) {
+                batch.delete(doc.ref);
+                borradas++;
+            } else if (camposCambiaron) {
+                batch.update(doc.ref, {
+                    idProfesor: despues.idProfesor || '',
+                    nombreProfesor: despues.nombreProfesor || '',
+                    deporte: despues.deporte || '',
+                    idBloqueHorario: despues.idBloqueHorario || '',
+                });
+                actualizadas++;
+            }
+        });
+        await batch.commit();
+    }
+
+    // Días agregados (o el horizonte rodante de los que ya estaban): el
+    // generador ya es create-si-no-existe, así que no duplica nada.
+    const { creadas } = await _generarOcurrenciasDeUnCronograma(db, despues);
+    logger.info(`actualizarOcurrenciasAlEditarCronograma: cronograma=${cronogramaId}, borradas=${borradas}, actualizadas=${actualizadas}, creadas=${creadas}`);
 });
 
 // ⏰ Empuja el horizonte rodante de TODOS los cronogramas, mismo criterio

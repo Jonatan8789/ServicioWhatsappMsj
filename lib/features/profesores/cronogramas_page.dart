@@ -5,18 +5,47 @@ import 'cronograma_model.dart';
 import '../../theme/oqua_colors.dart';
 import '../../theme/oqua_widgets.dart';
 
+/// Agrupa los `cronogramas` (1 doc = 1 bloque horario) que comparten
+/// profesor + deporte + mismos días, para que un profesor que dicta la
+/// misma actividad varias horas seguidas (ej. 8 a 11) se administre como
+/// UNA sola unidad en la grilla, en vez de una fila suelta por hora.
+class _GrupoCronograma {
+  final String clave;
+  final String idProfesor;
+  final String nombreProfesor;
+  final String deporte;
+  final List<String> dias;
+  // bloque horario -> id del doc 'cronogramas' que lo representa.
+  final Map<String, String> docsPorBloque = {};
+
+  _GrupoCronograma({
+    required this.clave,
+    required this.idProfesor,
+    required this.nombreProfesor,
+    required this.deporte,
+    required this.dias,
+  });
+}
+
 class CronogramasPage extends StatefulWidget {
-  const CronogramasPage({super.key});
+  // 🧪 Override sólo para tests (fake_cloud_firestore) — en producción
+  // siempre queda null y se usa el singleton real.
+  final FirebaseFirestore? firestoreOverride;
+
+  const CronogramasPage({super.key, this.firestoreOverride});
 
   @override
   State<CronogramasPage> createState() => _CronogramasPageState();
 }
 
 class _CronogramasPageState extends State<CronogramasPage> {
+  late final FirebaseFirestore _db =
+      widget.firestoreOverride ?? FirebaseFirestore.instance;
   final _formKey = GlobalKey<FormState>();
 
   List<String> _bloquesHorarios = [];
   List<String> _actividadesPermitidas = [];
+  List<ProfesorModel> _profesoresCache = [];
 
   final List<String> _diasSemana = [
     'Lunes',
@@ -27,13 +56,19 @@ class _CronogramasPageState extends State<CronogramasPage> {
     'Sábado',
   ];
   final List<String> _diasSeleccionados = [];
+  final Set<String> _bloquesSeleccionados = {};
 
   String? _profesorSelId;
   String? _profesorSelNombre;
   String? _deporteSel;
-  String? _bloqueSel;
   bool _cargandoHorarios = true;
   String? _errorMensaje;
+
+  // 📝 Modo edición: si no es null, "Vincular Horario" pasa a reconciliar
+  // (update/create/delete) los docs del grupo en edición en vez de crear
+  // docs nuevos desde cero — ver _guardarCronograma.
+  String? _grupoEnEdicionClave;
+  Map<String, String>? _docsOriginalesPorBloque;
 
   @override
   void initState() {
@@ -43,9 +78,7 @@ class _CronogramasPageState extends State<CronogramasPage> {
 
   Future<void> _cargarHorariosBase() async {
     try {
-      final db = FirebaseFirestore.instance;
-
-      final horariosDoc = await db
+      final horariosDoc = await _db
           .collection('configuracion')
           .doc('horarios')
           .get();
@@ -105,15 +138,21 @@ class _CronogramasPageState extends State<CronogramasPage> {
     }
   }
 
+  // 💾 Alta nueva: un doc por bloque tildado. Edición de un grupo existente:
+  // reconcilia contra _docsOriginalesPorBloque — bloques que siguen se
+  // ACTUALIZAN in-place (dispara 'actualizarOcurrenciasAlEditarCronograma'
+  // en functions/index.js, que propaga el cambio al Calendario preservando
+  // suplencias ya cargadas), bloques nuevos se crean, bloques destildados
+  // se borran.
   Future<void> _guardarCronograma() async {
     if (_profesorSelId == null ||
         _deporteSel == null ||
-        _bloqueSel == null ||
+        _bloquesSeleccionados.isEmpty ||
         _diasSeleccionados.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Por favor, completa todos los campos y selecciona al menos un día.',
+            'Por favor, completa todos los campos, tildá al menos un bloque horario y un día.',
           ),
           backgroundColor: Colors.orange,
         ),
@@ -121,36 +160,107 @@ class _CronogramasPageState extends State<CronogramasPage> {
       return;
     }
 
-    final nuevoCronograma = CronogramaModel(
-      id: '',
-      idProfesor: _profesorSelId!,
-      nombreProfesor: _profesorSelNombre!,
-      deporte: _deporteSel!,
-      dias: List<String>.from(_diasSeleccionados),
-      idBloqueHorario: _bloqueSel!,
-    );
+    final datosComunes = {
+      'idProfesor': _profesorSelId!,
+      'nombreProfesor': _profesorSelNombre!,
+      'deporte': _deporteSel!,
+      'dias': List<String>.from(_diasSeleccionados),
+    };
 
-    await FirebaseFirestore.instance
-        .collection('cronogramas')
-        .add(nuevoCronograma.toFirestore());
+    final batch = _db.batch();
+    final originales = _docsOriginalesPorBloque;
 
-    setState(() {
-      _diasSeleccionados.clear();
-      _bloqueSel = null;
-    });
+    if (originales == null) {
+      for (final bloque in _bloquesSeleccionados) {
+        final ref = _db.collection('cronogramas').doc();
+        batch.set(ref, {...datosComunes, 'idBloqueHorario': bloque});
+      }
+    } else {
+      for (final bloque in _bloquesSeleccionados) {
+        final docIdExistente = originales[bloque];
+        if (docIdExistente != null) {
+          batch.update(_db.collection('cronogramas').doc(docIdExistente), {
+            ...datosComunes,
+            'idBloqueHorario': bloque,
+          });
+        } else {
+          final ref = _db.collection('cronogramas').doc();
+          batch.set(ref, {...datosComunes, 'idBloqueHorario': bloque});
+        }
+      }
+      for (final entry in originales.entries) {
+        if (!_bloquesSeleccionados.contains(entry.key)) {
+          batch.delete(_db.collection('cronogramas').doc(entry.value));
+        }
+      }
+    }
+
+    await batch.commit();
+    _resetFormulario();
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('¡Clase asignada al cronograma con éxito!'),
+          content: Text('¡Cronograma guardado con éxito!'),
           backgroundColor: Colors.green,
         ),
       );
     }
   }
 
-  Future<void> _eliminarCronograma(String id) async {
-    await FirebaseFirestore.instance.collection('cronogramas').doc(id).delete();
+  void _resetFormulario() {
+    setState(() {
+      _diasSeleccionados.clear();
+      _bloquesSeleccionados.clear();
+      _profesorSelId = null;
+      _profesorSelNombre = null;
+      _deporteSel = null;
+      _actividadesPermitidas = [];
+      _grupoEnEdicionClave = null;
+      _docsOriginalesPorBloque = null;
+    });
+  }
+
+  void _editarGrupo(_GrupoCronograma grupo) {
+    final profeConocido = _profesoresCache.firstWhere(
+      (p) => p.id == grupo.idProfesor,
+      orElse: () => ProfesorModel(
+        id: grupo.idProfesor,
+        nombre: grupo.nombreProfesor,
+        dni: '',
+        telefono: '',
+        especialidades: [grupo.deporte],
+        activo: true,
+      ),
+    );
+    final actividades = List<String>.from(profeConocido.especialidades);
+    if (!actividades.contains(grupo.deporte)) actividades.add(grupo.deporte);
+
+    setState(() {
+      _grupoEnEdicionClave = grupo.clave;
+      _docsOriginalesPorBloque = Map<String, String>.from(
+        grupo.docsPorBloque,
+      );
+      _profesorSelId = grupo.idProfesor;
+      _profesorSelNombre = grupo.nombreProfesor;
+      _actividadesPermitidas = actividades;
+      _deporteSel = grupo.deporte;
+      _diasSeleccionados
+        ..clear()
+        ..addAll(grupo.dias);
+      _bloquesSeleccionados
+        ..clear()
+        ..addAll(grupo.docsPorBloque.keys);
+    });
+  }
+
+  Future<void> _eliminarGrupo(_GrupoCronograma grupo) async {
+    final batch = _db.batch();
+    for (final docId in grupo.docsPorBloque.values) {
+      batch.delete(_db.collection('cronogramas').doc(docId));
+    }
+    await batch.commit();
+    if (_grupoEnEdicionClave == grupo.clave) _resetFormulario();
   }
 
   @override
@@ -202,6 +312,7 @@ class _CronogramasPageState extends State<CronogramasPage> {
   }
 
   Widget _buildFormularioCronograma() {
+    final bool editando = _grupoEnEdicionClave != null;
     return OquaCard(
       padding: const EdgeInsets.all(32),
       child: Form(
@@ -211,13 +322,26 @@ class _CronogramasPageState extends State<CronogramasPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Asignación de Cronograma',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: OquaColors.textPrimary,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      editando
+                          ? 'Editando cronograma de $_profesorSelNombre'
+                          : 'Asignación de Cronograma',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: OquaColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  if (editando)
+                    TextButton(
+                      onPressed: _resetFormulario,
+                      child: const Text('Cancelar edición'),
+                    ),
+                ],
               ),
               if (_errorMensaje != null) ...[
                 const SizedBox(height: 12),
@@ -228,11 +352,11 @@ class _CronogramasPageState extends State<CronogramasPage> {
               ],
               const SizedBox(height: 24),
 
-              // Selector de Profesor mediante StreamBuilder en Tiempo Real
+              // Selector de Profesor con buscador (DropdownMenu nativo de
+              // Flutter, enableFilter deja tipear para filtrar la lista —
+              // con muchos profesores evita scrollear un combo plano).
               StreamBuilder<QuerySnapshot>(
-                stream: FirebaseFirestore.instance
-                    .collection('profesores')
-                    .snapshots(),
+                stream: _db.collection('profesores').snapshots(),
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
                     return Text(
@@ -247,7 +371,6 @@ class _CronogramasPageState extends State<CronogramasPage> {
 
                   final docs = snapshot.data!.docs;
 
-                  // Mapeamos los profesores
                   final listaProfes = docs
                       .map((doc) {
                         final data = doc.data() as Map<String, dynamic>;
@@ -273,6 +396,7 @@ class _CronogramasPageState extends State<CronogramasPage> {
                       })
                       .where((p) => p.activo)
                       .toList();
+                  _profesoresCache = listaProfes;
 
                   if (listaProfes.isEmpty) {
                     return const Text(
@@ -281,38 +405,44 @@ class _CronogramasPageState extends State<CronogramasPage> {
                     );
                   }
 
-                  return DropdownButtonFormField<String>(
-                    decoration: const InputDecoration(
-                      labelText: 'Seleccionar Profesor',
-                      border: OutlineInputBorder(),
-                    ),
-                    value: _profesorSelId,
-                    items: listaProfes
-                        .map(
-                          (p) => DropdownMenuItem(
-                            value: p.id,
-                            child: Text(p.nombre),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (val) {
-                      setState(() {
-                        _profesorSelId = val;
-                        final profeElegido = listaProfes.firstWhere(
-                          (p) => p.id == val,
-                        );
-                        _profesorSelNombre = profeElegido.nombre;
-                        _actividadesPermitidas = List<String>.from(
-                          profeElegido.especialidades,
-                        );
+                  return SizedBox(
+                    width: double.infinity,
+                    child: DropdownMenu<String>(
+                      key: ValueKey('profesor_$_profesorSelId'),
+                      enableFilter: true,
+                      requestFocusOnTap: true,
+                      label: const Text('Seleccionar Profesor'),
+                      initialSelection: _profesorSelId,
+                      dropdownMenuEntries: listaProfes
+                          .map(
+                            (p) => DropdownMenuEntry<String>(
+                              value: p.id,
+                              label: p.nombre,
+                            ),
+                          )
+                          .toList(),
+                      onSelected: (val) {
+                        if (val == null) return;
+                        setState(() {
+                          _profesorSelId = val;
+                          final profeElegido = listaProfes.firstWhere(
+                            (p) => p.id == val,
+                          );
+                          _profesorSelNombre = profeElegido.nombre;
+                          _actividadesPermitidas = List<String>.from(
+                            profeElegido.especialidades,
+                          );
 
-                        if (_actividadesPermitidas.length == 1) {
-                          _deporteSel = _actividadesPermitidas.first;
-                        } else {
-                          _deporteSel = null;
-                        }
-                      });
-                    },
+                          if (_actividadesPermitidas.length == 1) {
+                            _deporteSel = _actividadesPermitidas.first;
+                          } else if (!_actividadesPermitidas.contains(
+                            _deporteSel,
+                          )) {
+                            _deporteSel = null;
+                          }
+                        });
+                      },
+                    ),
                   );
                 },
               ),
@@ -320,12 +450,13 @@ class _CronogramasPageState extends State<CronogramasPage> {
 
               // Selector de Deporte / Actividad
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Actividad / Clase',
                   border: OutlineInputBorder(),
                   hintText: 'Selecciona primero un profesor',
                 ),
-                value: _deporteSel,
+                initialValue: _deporteSel,
                 items: _actividadesPermitidas
                     .map((d) => DropdownMenuItem(value: d, child: Text(d)))
                     .toList(),
@@ -333,21 +464,56 @@ class _CronogramasPageState extends State<CronogramasPage> {
               ),
               const SizedBox(height: 20),
 
-              // Selector de Bloque Horario
+              // Selector de Bloques Horarios — multi-selección: un profesor
+              // que dicta la misma actividad varias horas seguidas (ej. 8 a
+              // 11) se carga tildando los 3 bloques y guardando una sola vez,
+              // en vez de repetir el alta bloque por bloque.
+              const Text(
+                'Bloques horarios:',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: OquaColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 8),
               _cargandoHorarios
                   ? const CircularProgressIndicator()
-                  : DropdownButtonFormField<String>(
-                      decoration: const InputDecoration(
-                        labelText: 'Bloque Horario Estructurado',
-                        border: OutlineInputBorder(),
-                      ),
-                      value: _bloqueSel,
-                      items: _bloquesHorarios
-                          .map(
-                            (b) => DropdownMenuItem(value: b, child: Text(b)),
-                          )
-                          .toList(),
-                      onChanged: (val) => setState(() => _bloqueSel = val),
+                  : Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children:
+                          {..._bloquesHorarios, ..._bloquesSeleccionados}
+                              .toList()
+                              .map((bloque) {
+                                final bool seleccionado = _bloquesSeleccionados
+                                    .contains(bloque);
+                                return FilterChip(
+                                  label: Text(bloque),
+                                  selected: seleccionado,
+                                  selectedColor: OquaColors.aqua.withValues(
+                                    alpha: 0.15,
+                                  ),
+                                  checkmarkColor: OquaColors.aqua,
+                                  labelStyle: TextStyle(
+                                    color: seleccionado
+                                        ? OquaColors.petrol
+                                        : OquaColors.textPrimary,
+                                    fontWeight: seleccionado
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
+                                  ),
+                                  onSelected: (bool valor) {
+                                    setState(() {
+                                      if (valor) {
+                                        _bloquesSeleccionados.add(bloque);
+                                      } else {
+                                        _bloquesSeleccionados.remove(bloque);
+                                      }
+                                    });
+                                  },
+                                );
+                              })
+                              .toList(),
                     ),
               const SizedBox(height: 24),
 
@@ -393,8 +559,10 @@ class _CronogramasPageState extends State<CronogramasPage> {
               const SizedBox(height: 32),
 
               OquaButton(
-                label: 'Vincular Horario',
-                icon: Icons.calendar_today_rounded,
+                label: editando ? 'Guardar cambios' : 'Vincular Horario',
+                icon: editando
+                    ? Icons.save_rounded
+                    : Icons.calendar_today_rounded,
                 onPressed: _guardarCronograma,
               ),
             ],
@@ -421,9 +589,7 @@ class _CronogramasPageState extends State<CronogramasPage> {
           const SizedBox(height: 24),
           Expanded(
             child: StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance
-                  .collection('cronogramas')
-                  .snapshots(),
+              stream: _db.collection('cronogramas').snapshots(),
               builder: (context, snapshot) {
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
@@ -439,15 +605,42 @@ class _CronogramasPageState extends State<CronogramasPage> {
                   );
                 }
 
+                final gruposPorClave = <String, _GrupoCronograma>{};
+                for (final doc in docs) {
+                  final crono = CronogramaModel.fromFirestore(
+                    doc.id,
+                    doc.data() as Map<String, dynamic>,
+                  );
+                  final diasOrdenados = List<String>.from(crono.dias)
+                    ..sort(
+                      (a, b) => _diasSemana
+                          .indexOf(a)
+                          .compareTo(_diasSemana.indexOf(b)),
+                    );
+                  final clave =
+                      '${crono.idProfesor}|${crono.deporte}|${diasOrdenados.join(',')}';
+                  final grupo = gruposPorClave.putIfAbsent(
+                    clave,
+                    () => _GrupoCronograma(
+                      clave: clave,
+                      idProfesor: crono.idProfesor,
+                      nombreProfesor: crono.nombreProfesor,
+                      deporte: crono.deporte,
+                      dias: diasOrdenados,
+                    ),
+                  );
+                  grupo.docsPorBloque[crono.idBloqueHorario] = crono.id;
+                }
+                final grupos = gruposPorClave.values.toList()
+                  ..sort((a, b) => a.nombreProfesor.compareTo(b.nombreProfesor));
+
                 return ListView.separated(
-                  itemCount: docs.length,
+                  itemCount: grupos.length,
                   separatorBuilder: (_, _) =>
                       Divider(color: OquaColors.surfaceBorder),
                   itemBuilder: (context, index) {
-                    final crono = CronogramaModel.fromFirestore(
-                      docs[index].id,
-                      docs[index].data() as Map<String, dynamic>,
-                    );
+                    final grupo = grupos[index];
+                    final bloques = grupo.docsPorBloque.keys.toList()..sort();
 
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
@@ -459,7 +652,7 @@ class _CronogramasPageState extends State<CronogramasPage> {
                         ),
                       ),
                       title: Text(
-                        "${crono.deporte} — ${crono.idBloqueHorario} hs",
+                        "${grupo.deporte} — ${grupo.nombreProfesor}",
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
                           color: OquaColors.textPrimary,
@@ -468,19 +661,33 @@ class _CronogramasPageState extends State<CronogramasPage> {
                       subtitle: Padding(
                         padding: const EdgeInsets.only(top: 4.0),
                         child: Text(
-                          "Profesor: ${crono.nombreProfesor}\nDías: ${crono.dias.join(', ')}",
+                          "Días: ${grupo.dias.join(', ')}\nBloques: ${bloques.join(', ')}",
                           style: const TextStyle(
                             fontSize: 13,
                             color: OquaColors.textSecondary,
                           ),
                         ),
                       ),
-                      trailing: IconButton(
-                        icon: const Icon(
-                          Icons.delete_sweep_rounded,
-                          color: OquaColors.danger,
-                        ),
-                        onPressed: () => _eliminarCronograma(crono.id),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(
+                              Icons.edit_rounded,
+                              color: OquaColors.aqua,
+                            ),
+                            tooltip: 'Editar',
+                            onPressed: () => _editarGrupo(grupo),
+                          ),
+                          IconButton(
+                            icon: const Icon(
+                              Icons.delete_sweep_rounded,
+                              color: OquaColors.danger,
+                            ),
+                            tooltip: 'Eliminar',
+                            onPressed: () => _eliminarGrupo(grupo),
+                          ),
+                        ],
                       ),
                     );
                   },
